@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { api } from "./apiConfig";
 export const BrowserSpeech =
   window.SpeechRecognition || window.webkitSpeechRecognition;
 export const canRecord = !!(
@@ -45,7 +46,33 @@ async function wav(blob) {
   }
 }
 
-export function useVoice({ provider, language, onText, onAudio, onError }) {
+function speechError(code) {
+  switch (code) {
+    case "network":
+      return "Your browser couldn’t reach its speech service.";
+    case "not-allowed":
+      return "Microphone access was denied. Allow microphone access for this site and try again.";
+    case "service-not-allowed":
+      return "Browser dictation is disabled. Choose another input method.";
+    case "no-speech":
+      return "No speech detected. Try speaking closer to the microphone.";
+    case "language-not-supported":
+      return "Browser dictation doesn’t support this language. Choose a different language or provider.";
+    case "audio-capture":
+      return "No microphone is available. Check your input device.";
+    default:
+      return "Dictation stopped. Try again or type your question.";
+  }
+}
+
+export function useVoice({
+  provider,
+  language,
+  onText,
+  onAudio,
+  onError,
+  onNetworkError,
+}) {
   const active = useRef(null);
   const [state, setState] = useState("idle");
   const [seconds, setSeconds] = useState(0);
@@ -59,6 +86,7 @@ export function useVoice({ provider, language, onText, onAudio, onError }) {
     active.current = null;
     if (!s) return;
     release(s);
+    s.request?.abort();
     s.recognition?.abort();
     if (s.recorder?.state === "recording") s.recorder.stop();
     setState("idle");
@@ -108,14 +136,15 @@ export function useVoice({ provider, language, onText, onAudio, onError }) {
           s.text = Array.from(e.results, (part) => part[0].transcript.trim())
             .join(" ")
             .trim();
-          onText(s.text);
+          onText(s.text, "browser");
         };
-        r.onerror = (e) =>
-          fail(
-            "Dictation stopped (" +
-              e.error +
-              "). Check microphone permissions or type a question.",
-          );
+        r.onerror = (e) => {
+          if (active.current !== s) return;
+          if (e.error === "network") {
+            cancel();
+            onNetworkError(speechError(e.error));
+          } else fail(speechError(e.error));
+        };
         r.onend = () => {
           if (active.current !== s) return;
           finish();
@@ -142,14 +171,39 @@ export function useVoice({ provider, language, onText, onAudio, onError }) {
           try {
             const file = await wav(new Blob(parts, { type: r.mimeType }));
             if (active.current !== s) return;
-            finish();
-            onAudio(file);
+            if (provider === "whisper") {
+              setState("transcribing");
+              const body = new FormData();
+              body.set("file", file, "voice.wav");
+              body.set("language", language);
+              s.request = new AbortController();
+              try {
+                const data = await api("transcribe", {
+                  method: "POST",
+                  body,
+                  signal: s.request.signal,
+                });
+                if (active.current !== s) return;
+                finish();
+                onText(data.transcript, "whisper");
+              } catch (err) {
+                fail(
+                  err instanceof TypeError
+                    ? "Couldn’t reach the EchoSeek server. Check your connection or type your question."
+                    : err.message,
+                );
+              }
+            } else {
+              finish();
+              onAudio(file);
+            }
           } catch {
             fail("Audio conversion failed. Try browser dictation.");
           }
         };
         r.start();
       }
+      if (active.current !== s) return;
       setState("recording");
       const began = Date.now();
       s.timer = setInterval(() => {
@@ -157,10 +211,13 @@ export function useVoice({ provider, language, onText, onAudio, onError }) {
         setSeconds(count);
         if (count >= 30) stop();
       }, 250);
-    } catch {
-      fail(
-        "Microphone unavailable. Allow access over HTTPS or type your question.",
-      );
+    } catch (err) {
+      if (err.name === "NotAllowedError") fail(speechError("not-allowed"));
+      else if (err.name === "NotFoundError") fail(speechError("audio-capture"));
+      else
+        fail(
+          "Couldn’t start recording. Check your microphone or type your question.",
+        );
     }
   }
   return { state, seconds, start, stop, cancel };

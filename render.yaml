@@ -5,7 +5,7 @@ services:
     region: singapore
     plan: standard
     autoDeploy: false
-    buildCommand: pip install -r backend/requirements.lock && PYTHONPATH=backend python -c "from app.core.embedding import EmbeddingEngine; EmbeddingEngine()"
+    buildCommand: pip install -r backend/requirements.lock && PYTHONPATH=backend python -c "from app.core.embedding import EmbeddingEngine; from app.services.whisper import download_model; EmbeddingEngine(); download_model()"
     startCommand: HF_HUB_OFFLINE=1 uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port $PORT --workers 1
     healthCheckPath: /api/health
     disk:

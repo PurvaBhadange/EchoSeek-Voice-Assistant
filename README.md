@@ -18,14 +18,18 @@ npm --prefix frontend ci
 python scripts/start_dev.py
 ```
 
-Open [localhost:5173](http://localhost:5173). The API listens on port 8000. The first start downloads a pinned quantized ONNX graph and tokenizer from Hugging Face. Allow time for the download and indexing. Set `HF_HUB_OFFLINE=1` after the first successful load for offline search. If port 8000 is taken, use `python scripts/start_dev.py --port 8765`.
+Open [localhost:5173](http://localhost:5173). The API listens on port 8000. The first start downloads pinned multilingual E5 and Whisper Base model files from Hugging Face. Allow time for the download and indexing. Set `HF_HUB_OFFLINE=1` after the first successful load for offline search. If port 8000 is taken, use `python scripts/start_dev.py --port 8765`.
 
 Try “Where is Goa located in India?” and “गोवा भारत के किस तट पर स्थित है?” Both should retrieve the Goa passage. Try “What is the population of Tokyo?” to check the insufficient-evidence response on the demo collection.
 
-- **Ask** supports typed input, editable browser dictation and optional Sarvam audio submission. Browser speech support and voices depend on the device. Microphone access requires HTTPS or localhost. The selected browser may send audio to its speech service.
+- **Ask** defaults to EchoSeek dictation when recording and Whisper are available. Tap the mic, speak for up to 30 seconds, then tap Stop. The server transcribes the audio with Whisper without sending it to a third-party speech API. Review the text and press the arrow to search. You can also type, select Browser dictation or choose Sarvam if configured. Browser speech support and voices depend on the device. Microphone access requires HTTPS or localhost. The selected browser may send audio to its speech service.
 - **Explore** shows raw cosine similarity. Adjusting its threshold only affects exploration. The API enforces an independent minimum for answers.
 - **Library** supports pasted text, UTF-8 TXT, MD, JSON, CSV, TSV, text-based PDF, DOCX and XLSX. Each upload is limited to 4 MiB in the UI, 100,000 extracted characters and 256 chunks. Each workspace can store 1,000 chunks. Scanned documents need OCR first.
 - **History** holds up to 50 recent questions and results per workspace. Deleting a document does not erase previous answers. Clear history separately.
+
+### If browser dictation stops with a network error
+
+The browser's speech service may be unreachable even when the microphone works. When available, EchoSeek selects server dictation for the next recording. Any partial transcript remains editable. Tap the mic again to make a new recording. If EchoSeek dictation is missing, check for a non-empty `whisper_model` in `/api/health`, confirm HTTPS or localhost and check that the browser supports MediaRecorder.
 
 ## Configure providers
 
@@ -33,6 +37,7 @@ Copy [.env.example](.env.example) to `.env` at the repository root and restart t
 
 | Setting | Behavior |
 | --- | --- |
+| `WHISPER_ENABLED` | Defaults to true. Set false to skip loading the server speech model on resource-limited hosts. No API key is needed. |
 | `SARVAM_API_KEY` | Enables Sarvam on supported devices. Selecting it and stopping the recording sends up to 30 seconds of mono PCM WAV for transcription. |
 | `GEMINI_API_KEY` and `GEMINI_MODEL` | Enable the Gemini switch in Settings. When enabled, questions and matching excerpts are sent to Google. Choose a model available to your account. |
 | `TOP_K` and `SCORE_THRESHOLD` | Default to 3 and 0.80. Tune with labelled examples for your own corpus. |
@@ -63,7 +68,7 @@ python scripts/benchmark_latency.py -n 30
 npm --prefix frontend run build
 ```
 
-For tests without downloading a model, use `python -m pytest -m "not model"`. For browser tests, start the local app with the demo corpus and no provider credentials, then run the following in a second terminal.
+For tests without downloading a model, use `python -m pytest -m "not model"`. For browser tests, start the local app with the demo corpus, Whisper enabled and no provider credentials, then run the following in a second terminal.
 
 ```sh
 cd frontend
@@ -71,7 +76,7 @@ npx playwright install chromium
 npm test
 ```
 
-Browser tests simulate speech events, record a synthetic microphone and intercept the Sarvam upload. Provider integration tests use HTTP mocks. For opt-in, billable live measurement with a consented recording, run `python scripts/benchmark_latency.py --live --wav sample.wav --language hi-IN -n 3`. This uses one additional warm-up request. Read [evaluation notes](docs/submission_checklist.md) before interpreting results.
+Browser tests simulate speech errors, transcribe a synthetic recording through the actual EchoSeek server and intercept the Sarvam upload. Provider integration tests use HTTP mocks. For opt-in, billable live measurement with a consented recording, run `python scripts/benchmark_latency.py --live --wav sample.wav --language hi-IN -n 3`. This uses one additional warm-up request. Read [evaluation notes](docs/submission_checklist.md) before interpreting results.
 
 ## API and deployment
 

@@ -18,6 +18,7 @@ test("dictation accumulates earlier results and stops before review", async ({
     };
   });
   await page.goto("/");
+  await page.getByLabel("Speech provider").selectOption("browser");
   await page.getByLabel("Start recording").click();
   await page.evaluate(() => {
     window.mic.onresult({
@@ -104,4 +105,68 @@ test("mobile library, vector search, deletion and settings", async ({
   page.once("dialog", (d) => d.accept());
   await page.getByLabel("Delete Comet.txt").click();
   await expect(page.getByText(/Comet.txt/)).toHaveCount(0);
+});
+
+test("browser speech network failure offers server dictation without submitting", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    window.SpeechRecognition = class {
+      start() {
+        window.mic = this;
+      }
+      abort() {
+        this.onend();
+      }
+    };
+  });
+  const calls = [];
+  page.on("request", (req) => {
+    if (req.method() === "POST") calls.push(new URL(req.url()).pathname);
+  });
+  await page.goto("/");
+  const provider = page.getByLabel("Speech provider");
+  await expect(provider).toHaveValue("whisper");
+  await provider.selectOption("browser");
+  await page.getByLabel("Start recording").click();
+  await page.evaluate(() => {
+    mic.onresult({ results: [[{ transcript: "Partial question" }]] });
+    mic.onerror({ error: "network" });
+  });
+  await expect(page.getByRole("alert")).toContainText(
+    "couldn’t reach its speech service",
+  );
+  await expect(page.getByRole("alert")).not.toContainText("permissions");
+  await expect(provider).toHaveValue("whisper");
+  await expect(page.getByLabel("Question")).toHaveValue("Partial question");
+  expect(calls).toEqual([]);
+  await page.getByLabel("Start recording").click();
+  await expect(page.getByText(/Listening/)).toBeVisible();
+  await page.waitForTimeout(3200);
+  await page.getByLabel("Stop recording").click();
+  await expect(page.getByLabel("Question")).toHaveValue(/vector embeddings/i, {
+    timeout: 15000,
+  });
+  expect(calls).toEqual(["/api/v1/transcribe"]);
+  await page.locator("form button[aria-label=Ask]").click();
+  await expect(page.locator(".answer")).toContainText("Vector embeddings");
+});
+
+test("microphone denial has separate guidance", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.SpeechRecognition = class {
+      start() {
+        window.mic = this;
+      }
+      abort() {}
+    };
+  });
+  await page.goto("/");
+  await page.getByLabel("Speech provider").selectOption("browser");
+  await page.getByLabel("Start recording").click();
+  await page.evaluate(() => mic.onerror({ error: "not-allowed" }));
+  await expect(page.getByRole("alert")).toContainText(
+    "Microphone access was denied",
+  );
+  await expect(page.getByLabel("Speech provider")).toHaveValue("browser");
 });

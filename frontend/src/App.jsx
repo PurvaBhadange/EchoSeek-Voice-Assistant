@@ -241,16 +241,19 @@ export default function App() {
 }
 
 function Console({ health, opts }) {
+  const whisper = Boolean(canRecord && health.whisper_model);
   const [provider, setProvider] = useState(
-    BrowserSpeech
-      ? "browser"
-      : health.sarvam_model && canRecord
-        ? "sarvam"
-        : "",
+    whisper
+      ? "whisper"
+      : BrowserSpeech
+        ? "browser"
+        : health.sarvam_model && canRecord
+          ? "sarvam"
+          : "",
   );
   const [language, setLanguage] = useState("en-IN");
   const [query, setQuery] = useState("");
-  const [dictated, setDictated] = useState(false);
+  const [inputMode, setInputMode] = useState("text");
   const [result, setResult] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -271,7 +274,7 @@ function Console({ health, opts }) {
   useEffect(() => {
     if (result) resultRef.current?.scrollIntoView({ block: "nearest" });
   }, [result]);
-  async function ask(text, audio, fromBrowser = false) {
+  async function ask(text, audio, mode = "text") {
     if (busy) return;
     const c = new AbortController();
     controller.current = c;
@@ -290,7 +293,7 @@ function Console({ health, opts }) {
         body = {
           ...opts,
           query: text.trim(),
-          input_mode: fromBrowser ? "browser" : "text",
+          input_mode: mode,
         };
       }
       const data = await api(audio ? "voice-query" : "query", {
@@ -300,7 +303,7 @@ function Console({ health, opts }) {
       });
       if (audio) setQuery(data.transcript);
       setResult(data);
-      setDictated(false);
+      setInputMode("text");
     } catch (e) {
       if (!c.signal.aborted) setError(e.message);
     } finally {
@@ -310,9 +313,25 @@ function Console({ health, opts }) {
   const voice = useVoice({
     provider,
     language,
-    onText: (t) => {
+    onText: (t, mode) => {
       setQuery(t);
-      setDictated(true);
+      setInputMode(mode);
+    },
+    onNetworkError: (message) => {
+      if (whisper) {
+        setProvider("whisper");
+        setError(
+          message +
+            " EchoSeek dictation is selected. Tap the microphone to record again.",
+        );
+      } else {
+        setError(
+          message +
+            (health.sarvam_model && canRecord
+              ? " Choose Sarvam AI or type your question."
+              : " Check your connection or type your question."),
+        );
+      }
     },
     onAudio: (a) => ask("", a),
     onError: setError,
@@ -339,9 +358,13 @@ function Console({ health, opts }) {
             aria-label="Speech provider"
             disabled={recording || busy || !provider}
             value={provider}
-            onChange={(e) => setProvider(e.target.value)}
+            onChange={(e) => {
+              setError("");
+              setProvider(e.target.value);
+            }}
           >
             {!provider && <option value="">Keyboard only</option>}
+            {whisper && <option value="whisper">EchoSeek dictation</option>}
             {BrowserSpeech && (
               <option value="browser">Browser dictation</option>
             )}
@@ -384,24 +407,30 @@ function Console({ health, opts }) {
         <div aria-live="polite" className="caption">
           {listening
             ? "Listening · " + voice.seconds + "s"
-            : recording
-              ? "Preparing audio…"
-              : !provider
-                ? "Speech unavailable in this browser"
-                : provider === "sarvam"
-                  ? "Stop to send audio to Sarvam AI · 30s max"
-                  : "Tap to dictate, then review your question"}
+            : voice.state === "transcribing"
+              ? "Transcribing on EchoSeek…"
+              : recording
+                ? "Preparing audio…"
+                : !provider
+                  ? "Speech unavailable in this browser"
+                  : provider === "whisper"
+                    ? "Record up to 30s. Stop to send audio to EchoSeek, then review the text."
+                    : provider === "sarvam"
+                      ? "Stop to send audio to Sarvam AI · 30s max"
+                      : "Tap to dictate, then review your question"}
         </div>
         {recording && (
           <button className="center" onClick={voice.cancel}>
-            Cancel recording
+            {voice.state === "transcribing"
+              ? "Cancel transcription"
+              : "Cancel recording"}
           </button>
         )}
         <form
           className="question"
           onSubmit={(e) => {
             e.preventDefault();
-            ask(query, null, dictated);
+            ask(query, null, inputMode);
           }}
         >
           <input
@@ -410,6 +439,8 @@ function Console({ health, opts }) {
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
+              setError("");
+              if (!e.target.value) setInputMode("text");
               setResult(null);
             }}
             maxLength={1000}
@@ -454,7 +485,8 @@ function Console({ health, opts }) {
       <p className="fine">
         Your last 50 questions and results are saved to this browser’s workspace
         on the server. Clear them in History. Browser dictation may use your
-        browser’s speech service.
+        browser’s speech service. EchoSeek dictation runs Whisper on this server
+        and does not save recordings.
       </p>
     </section>
   );

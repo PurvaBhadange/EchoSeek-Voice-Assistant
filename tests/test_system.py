@@ -55,6 +55,7 @@ def cfg(tmp_path):
         environment="local",
         access_key="",
         sarvam_api_key="",
+        whisper_enabled=False,
         gemini_api_key="",
         top_k=3,
         score_threshold=0.8,
@@ -329,3 +330,28 @@ def test_office_documents():
         buf = BytesIO()
         artifact.save(buf)
         assert "Goa" in extract_text_from_file_bytes("notes." + ext, buf.getvalue())
+
+
+def test_whisper_disabled(client):
+    assert client.get("/api/health").json()["whisper_model"] is None
+    assert client.post(V + "transcribe", files=audio()).status_code == 503
+
+
+@pytest.mark.model
+def test_whisper_transcribes_before_review(cfg):
+    """Synthetic question generated using FFmpeg's Flite voice rms."""
+    cfg.whisper_enabled = True
+    with TestClient(create_app(cfg, Encoder()), headers=A) as c:
+        assert c.get("/api/health").json()["whisper_model"]
+        assert c.post(V + "transcribe", files=audio()).status_code == 422  # silence
+        assert c.post(V + "transcribe", files={"file": ("bad.wav", b"bad")}).status_code == 422
+        wav = (ROOT / "tests/fixtures/vector-question.wav").read_bytes()
+        result = (
+            c.post(V + "transcribe", files={"file": ("question.wav", wav, "audio/wav")})
+            .raise_for_status()
+            .json()
+        )
+        assert "vector embeddings" in result["transcript"].lower()
+        assert result["stt_ms"] > 0
+        assert c.get(V + "history").json()["total_queries"] == 0
+        assert c.app.state.pipeline.store.engine.calls == 0

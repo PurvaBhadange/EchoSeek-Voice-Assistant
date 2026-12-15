@@ -23,7 +23,7 @@ class Query(BaseModel):
     top_k: int | None = Field(None, ge=1, le=10)
     score_threshold: float | None = Field(None, ge=0, le=1)
     use_gemini: bool = False
-    input_mode: Literal["text", "browser"] = "text"
+    input_mode: Literal["text", "browser", "whisper"] = "text"
 
     def options(self, settings, explore=False):
         threshold = (
@@ -53,6 +53,32 @@ async def answer(request, body, stt_ms=None):
 @router.post("/query")
 async def query(request: Request, body: Query):
     return await answer(request, body)
+
+
+@router.post("/transcribe")
+def transcribe_for_review(
+    request: Request, file: Annotated[UploadFile, File()], language: str = Form("en-IN")
+):
+    """Transcribe on this server without starting a search or saving history."""
+    recognizer = request.app.state.whisper
+    if recognizer is None:
+        raise HTTPException(503, "EchoSeek dictation is unavailable. Choose another input method.")
+    if language not in LANGUAGES:
+        raise HTTPException(422, "Choose a supported language")
+    try:
+        pcm = validate_audio(file.file.read())
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    start = perf_counter()
+    try:
+        text = recognizer.transcribe(pcm, language)
+    except BlockingIOError as exc:
+        raise HTTPException(503, "EchoSeek dictation is busy. Please try again.") from exc
+    except (RuntimeError, ValueError) as exc:
+        raise HTTPException(503, "Could not transcribe this recording. Please try again.") from exc
+    if not 2 <= len(text) <= 1000:
+        raise HTTPException(422, "No clear speech detected. Please record a short question.")
+    return {"transcript": text, "stt_ms": elapsed(start)}
 
 
 @router.post("/voice-query")

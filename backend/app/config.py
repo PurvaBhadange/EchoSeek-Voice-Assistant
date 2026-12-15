@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     gemini_api_key: SecretStr = SecretStr("")
     sarvam_api_key: SecretStr = SecretStr("")
     gemini_model: str = Field("gemini-3.6-flash", pattern=r"^[a-zA-Z0-9.-]+$")
+    whisper_enabled: bool = True
     sarvam_model: Literal["saaras:v3"] = "saaras:v3"
     top_k: int = Field(3, ge=1, le=10)
     score_threshold: float = Field(0.80, ge=0, le=1)

@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "@playwright/test";
 export default defineConfig({
   testDir: "./tests",
@@ -9,6 +10,11 @@ export default defineConfig({
       args: [
         "--use-fake-device-for-media-stream",
         "--use-fake-ui-for-media-stream",
+        "--use-file-for-fake-audio-capture=" +
+          fileURLToPath(
+            new URL("../tests/fixtures/vector-question.wav", import.meta.url),
+          ) +
+          "%noloop",
       ],
     },
   },

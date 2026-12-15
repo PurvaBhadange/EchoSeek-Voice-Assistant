@@ -10,6 +10,8 @@ anyio==4.16.0
     #   httpx
     #   httpx2
     #   starlette
+av==19.1.0
+    # via faster-whisper
 certifi==2026.11.20
     # via
     #   httpcore
@@ -20,6 +22,8 @@ click==8.5.1
     #   uvicorn
 colorama==0.4.6 ; sys_platform == 'win32'
     # via tqdm
+ctranslate2==4.9.3
+    # via faster-whisper
 defusedxml==0.7.1
     # via -r backend/requirements.txt
 et-xmlfile==2.0.0
@@ -27,6 +31,8 @@ et-xmlfile==2.0.0
 faiss-cpu==1.16.1
     # via -r backend/requirements.txt
 fastapi==0.168.1
+    # via -r backend/requirements.txt
+faster-whisper==1.2.1
     # via -r backend/requirements.txt
 filelock==4.6.1
     # via huggingface-hub
@@ -54,6 +60,7 @@ httpx2-jsfetch==1.0 ; sys_platform == 'emscripten'
 huggingface-hub==2.7.0
     # via
     #   -r backend/requirements.txt
+    #   faster-whisper
     #   tokenizers
 idna==3.22
     # via
@@ -65,10 +72,13 @@ lxml==6.2.1
 numpy==2.5.5
     # via
     #   -r backend/requirements.txt
+    #   ctranslate2
     #   faiss-cpu
     #   onnxruntime
 onnxruntime==1.32.0
-    # via -r backend/requirements.txt
+    # via
+    #   -r backend/requirements.txt
+    #   faster-whisper
 openpyxl==3.1.5
     # via -r backend/requirements.txt
 opentelemetry-api==1.46.1
@@ -98,13 +108,19 @@ python-dotenv==1.2.4
 python-multipart==0.0.34
     # via -r backend/requirements.txt
 pyyaml==6.0.5
-    # via huggingface-hub
+    # via
+    #   ctranslate2
+    #   huggingface-hub
 starlette==1.10.0
     # via fastapi
 tokenizers==0.23.3
-    # via -r backend/requirements.txt
+    # via
+    #   -r backend/requirements.txt
+    #   faster-whisper
 tqdm==4.70.1
-    # via huggingface-hub
+    # via
+    #   faster-whisper
+    #   huggingface-hub
 truststore==0.10.5 ; sys_platform != 'emscripten'
     # via
     #   httpcore2

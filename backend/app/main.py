@@ -1,3 +1,4 @@
+import logging
 import re
 from collections import defaultdict, deque
 from contextlib import asynccontextmanager
@@ -16,6 +17,8 @@ from app.config import Settings
 from app.core.embedding import MODEL, REVISION, EmbeddingEngine
 from app.core.harness import Pipeline
 from app.core.vector_store import Store
+from app.services.whisper import MODEL as WHISPER_MODEL
+from app.services.whisper import Whisper
 
 
 def create_app(settings=None, engine=None, transport=None):
@@ -25,6 +28,13 @@ def create_app(settings=None, engine=None, transport=None):
     async def lifespan(app):
         encoder = engine or await run_in_threadpool(EmbeddingEngine)
         store = await run_in_threadpool(Store, cfg, encoder)
+        app.state.whisper = None
+        if cfg.whisper_enabled:
+            try:
+                app.state.whisper = await run_in_threadpool(Whisper)
+            except (OSError, RuntimeError, ImportError, ValueError, httpx.HTTPError) as exc:
+                # Keep text search usable if the optional speech model is missing.
+                logging.getLogger(__name__).warning("Whisper unavailable (%s)", type(exc).__name__)
         async with httpx.AsyncClient(
             transport=transport, timeout=httpx.Timeout(12, connect=4)
         ) as client:
@@ -98,6 +108,9 @@ def create_app(settings=None, engine=None, transport=None):
                 "revision": REVISION,
                 "requires_key": bool(cfg.access_key),
                 "gemini_model": cfg.gemini_model if cfg.gemini_api_key else None,
+                "whisper_model": WHISPER_MODEL
+                if getattr(request.app.state, "whisper", None)
+                else None,
                 "sarvam_model": cfg.sarvam_model if cfg.sarvam_api_key else None,
                 "top_k": cfg.top_k,
                 "score_threshold": cfg.score_threshold,
