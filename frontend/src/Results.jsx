@@ -28,6 +28,45 @@ export function Source({ hit }) {
     </div>
   );
 }
+function Timings({ item }) {
+  const { type, latency, whisperMs } = item;
+  const sarvam = type === "sarvam";
+  const stages = [
+    ["Sarvam transcription", latency.stt_ms],
+    ["Embedding", latency.embedding_ms],
+    ["Vector search", latency.vector_search_ms],
+    ["Generation", latency.llm_ms],
+  ];
+  return (
+    <details>
+      <summary>
+        {type === "whisper" &&
+          (whisperMs == null
+            ? "Whisper · "
+            : `Whisper ${whisperMs.toFixed(1)} ms · `)}
+        {type === "browser" && "Browser dictation · "}
+        {sarvam ? "Sarvam + query" : "Query"} {latency.total_ms.toFixed(1)} ms
+      </summary>
+      {type === "whisper" && (
+        <p>
+          {whisperMs == null
+            ? "Whisper transcription time is not saved in history."
+            : "Whisper and query times are measured separately on the server."}
+        </p>
+      )}
+      {type === "browser" && <p>Query time excludes browser dictation.</p>}
+      {item.model && <p>{item.model}</p>}
+      {stages.map(([name, ms]) =>
+        ms == null ? null : (
+          <p key={name}>
+            {name} · {ms.toFixed(2)} ms
+          </p>
+        ),
+      )}
+    </details>
+  );
+}
+
 export function Result({ item }) {
   const [speaking, setSpeaking] = useState(false);
   useEffect(() => () => window.speechSynthesis?.cancel(), [item]);
@@ -72,18 +111,7 @@ export function Result({ item }) {
           ))}
         </details>
       )}
-      <details>
-        <summary>
-          {item.type} · {item.latency.total_ms.toFixed(1)} ms pipeline time
-        </summary>
-        {item.model && <p>{item.model}</p>}
-        {Object.entries(item.latency).map(([key, value]) => (
-          <p key={key}>
-            {key.replace("_ms", "").replace("_", " ")} ·{" "}
-            {value == null ? "Not run" : value.toFixed(2) + " ms"}
-          </p>
-        ))}
-      </details>
+      <Timings item={item} />
     </article>
   );
 }

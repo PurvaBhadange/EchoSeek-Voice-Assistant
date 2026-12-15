@@ -253,7 +253,7 @@ function Console({ health, opts }) {
   );
   const [language, setLanguage] = useState("en-IN");
   const [query, setQuery] = useState("");
-  const [inputMode, setInputMode] = useState("text");
+  const [dictation, setDictation] = useState(null);
   const [result, setResult] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -274,14 +274,17 @@ function Console({ health, opts }) {
   useEffect(() => {
     if (result) resultRef.current?.scrollIntoView({ block: "nearest" });
   }, [result]);
-  async function ask(text, audio, mode = "text") {
+  async function ask(text, audio, speech = null) {
     if (busy) return;
     const c = new AbortController();
     controller.current = c;
     setBusy(true);
     setResult(null);
     setError("");
-    if (!audio) setQuery(text);
+    if (!audio) {
+      setQuery(text);
+      setDictation(speech);
+    }
     try {
       let body;
       if (audio) {
@@ -293,7 +296,7 @@ function Console({ health, opts }) {
         body = {
           ...opts,
           query: text.trim(),
-          input_mode: mode,
+          input_mode: speech?.mode ?? "text",
         };
       }
       const data = await api(audio ? "voice-query" : "query", {
@@ -302,8 +305,8 @@ function Console({ health, opts }) {
         signal: c.signal,
       });
       if (audio) setQuery(data.transcript);
-      setResult(data);
-      setInputMode("text");
+      setResult({ ...data, whisperMs: speech?.whisperMs });
+      setDictation(null);
     } catch (e) {
       if (!c.signal.aborted) setError(e.message);
     } finally {
@@ -313,9 +316,9 @@ function Console({ health, opts }) {
   const voice = useVoice({
     provider,
     language,
-    onText: (t, mode) => {
+    onText: (t, mode, whisperMs) => {
       setQuery(t);
-      setInputMode(mode);
+      setDictation({ mode, whisperMs });
     },
     onNetworkError: (message) => {
       if (whisper) {
@@ -430,7 +433,7 @@ function Console({ health, opts }) {
           className="question"
           onSubmit={(e) => {
             e.preventDefault();
-            ask(query, null, inputMode);
+            ask(query, null, dictation);
           }}
         >
           <input
@@ -440,7 +443,7 @@ function Console({ health, opts }) {
             onChange={(e) => {
               setQuery(e.target.value);
               setError("");
-              if (!e.target.value) setInputMode("text");
+              if (!e.target.value.trim()) setDictation(null);
               setResult(null);
             }}
             maxLength={1000}

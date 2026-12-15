@@ -185,7 +185,7 @@ export function useVoice({
                 });
                 if (active.current !== s) return;
                 finish();
-                onText(data.transcript, "whisper");
+                onText(data.transcript, "whisper", data.stt_ms);
               } catch (err) {
                 fail(
                   err instanceof TypeError

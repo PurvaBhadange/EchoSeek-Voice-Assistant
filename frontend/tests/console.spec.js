@@ -35,6 +35,10 @@ test("dictation accumulates earlier results and stops before review", async ({
   await expect(page.getByLabel("Question")).toHaveValue("Where is Goa?");
   await page.locator("form button[aria-label=Ask]").click();
   await expect(page.locator(".answer")).toContainText("Konkan");
+  await page.getByText(/Browser dictation · Query/).click();
+  await expect(
+    page.getByText("Query time excludes browser dictation."),
+  ).toBeVisible();
   await page.getByRole("button", { name: "History" }).click();
   await expect(page.locator("article")).toContainText("Where is Goa?");
   page.once("dialog", (dialog) => dialog.accept());
@@ -143,13 +147,33 @@ test("browser speech network failure offers server dictation without submitting"
   await page.getByLabel("Start recording").click();
   await expect(page.getByText(/Listening/)).toBeVisible();
   await page.waitForTimeout(3200);
+  const transcription = page.waitForResponse("**/api/v1/transcribe");
   await page.getByLabel("Stop recording").click();
   await expect(page.getByLabel("Question")).toHaveValue(/vector embeddings/i, {
     timeout: 15000,
   });
   expect(calls).toEqual(["/api/v1/transcribe"]);
+  const { stt_ms } = await (await transcription).json();
+  await page.getByLabel("Question").fill("How do vector embeddings work?");
+  const query = page.waitForResponse("**/api/v1/query");
   await page.locator("form button[aria-label=Ask]").click();
   await expect(page.locator(".answer")).toContainText("Vector embeddings");
+  const { latency } = await (await query).json();
+  const timing = page.locator("article summary").last();
+  await expect(timing).toHaveText(
+    `Whisper ${stt_ms.toFixed(1)} ms · Query ${latency.total_ms.toFixed(1)} ms`,
+  );
+  await page.getByRole("button", { name: "History" }).click();
+  await expect(timing).toHaveText(
+    `Whisper · Query ${latency.total_ms.toFixed(1)} ms`,
+  );
+  await timing.click();
+  await expect(page.getByText(/transcription time is not saved/)).toBeVisible();
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await page.getByLabel("Question").fill("Where is Goa located?");
+  await page.locator("form button[aria-label=Ask]").click();
+  await expect(page.locator(".answer")).toContainText("Konkan");
+  await expect(timing).toHaveText(/^Query [\d.]+ ms$/);
 });
 
 test("microphone denial has separate guidance", async ({ page }) => {
