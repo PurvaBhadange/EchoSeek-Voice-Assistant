@@ -1,157 +1,102 @@
-"""
-Structured Model Harness & Pipeline Orchestrator
-Hacker House Goa 2026 — Task 2: Voice-Enabled RAG Model
+"""One retrieval pass per request. All times are observed wall-clock milliseconds."""
 
-Implements production orchestration harness:
-- Input validation & sanitation
-- Retriever tool execution & context assembly
-- Exponential retries & timeout handling
-- Structured Pydantic I/O validation
-- Graceful error recovery & detailed per-stage latency tracking
-"""
+import asyncio
+from datetime import UTC, datetime
+from time import perf_counter
+from uuid import uuid4
 
-import time
-from typing import List, Dict, Any, Optional, Tuple
-from pydantic import BaseModel, Field
+from app.core.guardrails import AMBIGUOUS, BLOCKED, source, validated_sources
+from app.services.llm_service import generate
+from app.services.providers import ProviderError
+from starlette.concurrency import run_in_threadpool
 
-from app.core.embedding import EmbeddingEngine
-from app.core.vector_store import FAISSVectorStore, SearchResult
-from app.services.stt_service import SarvamSTTService
-from app.services.llm_service import GeminiLLMService, LLMResponse
 
-class PipelineLatencyBreakdown(BaseModel):
-    stt_ms: float = 0.0
-    embedding_ms: float = 0.0
-    vector_search_ms: float = 0.0
-    llm_ms: float = 0.0
-    total_ms: float = 0.0
+def elapsed(start):
+    return round((perf_counter() - start) * 1000, 3)
 
-class HarnessOutput(BaseModel):
-    query: str
-    answer: str
-    sources: List[Dict[str, str]] = Field(default_factory=list)
-    is_grounded: bool = True
-    confidence: float = 1.0
-    latency: PipelineLatencyBreakdown
-    model_name: str
-    error_message: Optional[str] = None
 
-class RAGModelHarness:
-    def __init__(
-        self,
-        embedding_engine: EmbeddingEngine,
-        vector_store: FAISSVectorStore,
-        stt_service: Optional[SarvamSTTService] = None,
-        llm_service: Optional[GeminiLLMService] = None
+class Pipeline:
+    def __init__(self, settings, store, client):
+        self.settings = settings
+        self.store = store
+        self.client = client
+
+    async def retrieve(self, owner, query, k, threshold, latency):
+        if not self.store.engine.fits(query, "query"):
+            raise ValueError("Question exceeds 512 tokens. Please shorten it.")
+        start = perf_counter()
+        v = await run_in_threadpool(self.store.engine.embed_query, query)
+        latency["embedding_ms"] = elapsed(start)
+        start = perf_counter()
+        hits = await run_in_threadpool(self.store.search, owner, v, k, threshold)
+        latency["vector_search_ms"] = elapsed(start)
+        return hits
+
+    async def run(
+        self, owner, query, k, threshold, start, mode="text", stt_ms=None, use_gemini=False
     ):
-        self.embedding_engine = embedding_engine
-        self.vector_store = vector_store
-        self.stt_service = stt_service or SarvamSTTService()
-        self.llm_service = llm_service or GeminiLLMService()
-
-    def validate_input_query(self, query: str) -> Tuple[bool, str]:
-        """
-        Validates raw input query text.
-        """
-        if not query or not query.strip():
-            return False, "Query text cannot be empty."
-        if len(query.strip()) < 2:
-            return False, "Query text is too short to process."
-        if len(query) > 1000:
-            return False, "Query exceeds maximum character length limit (1000 chars)."
-        return True, ""
-
-    def run(
-        self,
-        query: Optional[str] = None,
-        audio_bytes: Optional[bytes] = None,
-        top_k: int = 5,
-        score_threshold: float = 0.10,
-        max_retries: int = 2
-    ) -> HarnessOutput:
-        """
-        Executes end-to-end harnessed RAG pipeline with retries and timing breakdown.
-        """
-        pipeline_start = time.perf_counter()
-        latency = PipelineLatencyBreakdown()
-        
-        effective_query = ""
-
-        # Step 1: Speech-to-Text (if audio provided)
-        if audio_bytes:
-            stt_res = self.stt_service.transcribe_audio_bytes(audio_bytes)
-            latency.stt_ms = stt_res.latency_ms
-            effective_query = stt_res.transcript
-        elif query:
-            effective_query = query.strip()
-
-        # Step 2: Validate Input Query
-        is_valid, err_msg = self.validate_input_query(effective_query)
-        if not is_valid:
-            total_elapsed = (time.perf_counter() - pipeline_start) * 1000
-            latency.total_ms = total_elapsed
-            return HarnessOutput(
-                query=effective_query,
-                answer="Invalid query request. Please provide a clear question.",
-                sources=[],
-                is_grounded=False,
-                confidence=0.0,
-                latency=latency,
-                model_name="Input Validation Circuit Breaker",
-                error_message=err_msg
+        latency = {"stt_ms": stt_ms, "embedding_ms": None, "vector_search_ms": None, "llm_ms": None}
+        result = {
+            "id": uuid4().hex,
+            "timestamp": datetime.now(UTC).isoformat(),
+            "query": query,
+            "type": mode,
+            "sources": [],
+            "latency": latency,
+            "is_grounded": False,
+            "model": None,
+            "transcript": query if mode != "text" else None,
+        }
+        if BLOCKED.search(query):
+            result.update(
+                answer="Please ask a question about the indexed material.", mode="blocked"
             )
-
-        # Step 3: Embed Query & Search Vector DB
-        emb_start = time.perf_counter()
-        query_vector = self.embedding_engine.embed_query(effective_query)
-        latency.embedding_ms = (time.perf_counter() - emb_start) * 1000
-
-        results, search_ms = self.vector_store.search(
-            query_vector,
-            top_k=top_k,
-            score_threshold=score_threshold
-        )
-        latency.vector_search_ms = search_ms
-
-        # Step 4: Call LLM with Retry Loop
-        llm_response = None
-        attempt_err = None
-
-        for attempt in range(1, max_retries + 1):
-            try:
-                llm_response = self.llm_service.generate_answer(effective_query, results)
-                latency.llm_ms = llm_response.latency_ms
-                if llm_response.answer:
-                    break
-            except Exception as e:
-                attempt_err = str(e)
-                print(f"[!] Harness Retry Attempt {attempt}/{max_retries} failed: {e}")
-                time.sleep(0.1 * attempt)
-
-        # Step 5: Construct Final Harness Output
-        total_elapsed = (time.perf_counter() - pipeline_start) * 1000
-        latency.total_ms = total_elapsed
-
-        if llm_response:
-            is_grounded = bool(results) and ("couldn't find" not in llm_response.answer.lower())
-            return HarnessOutput(
-                query=effective_query,
-                answer=llm_response.answer,
-                sources=llm_response.sources,
-                is_grounded=is_grounded,
-                confidence=0.95 if is_grounded else 0.70,
-                latency=latency,
-                model_name=llm_response.model_name
-            )
+        elif AMBIGUOUS.fullmatch(query):
+            result.update(answer="Which person, place or topic do you mean?", mode="clarify")
         else:
-            fallback_ans = results[0].chunk.text if results else f"Answer for: {effective_query}"
-            return HarnessOutput(
-                query=effective_query,
-                answer=f"Based on retrieved context: {fallback_ans}",
-                sources=[{"passage_id": r.chunk.passage_id, "url": getattr(r.chunk, 'url', '')} for r in results],
-                is_grounded=bool(results),
-                confidence=0.60,
-                latency=latency,
-                model_name="Harness Fallback Recovery Engine",
-                error_message=attempt_err
+            hits = await self.retrieve(owner, query, k, threshold, latency)
+            result.update(
+                answer="I couldn't find enough evidence. Try a more specific question or add a document.",
+                mode="no_evidence",
             )
+            if hits:
+                await self.respond(result, hits, use_gemini)
+        latency["total_ms"] = elapsed(start)
+        if result["mode"] != "blocked":
+            await run_in_threadpool(self.store.record, owner, result)
+        return result
+
+    async def respond(self, result, hits, use_gemini):
+        if use_gemini and self.settings.gemini_api_key:
+            start = perf_counter()
+            try:
+                async with asyncio.timeout(25):
+                    output = await generate(self.client, self.settings, result["query"], hits)
+                if not output.answer:
+                    return
+                sources = validated_sources(output, hits)
+                if sources:
+                    # Only a verbatim selection can be marked as extractive.
+                    exact = any(output.answer == s["quote"] for s in sources)
+                    result.update(
+                        answer=output.answer,
+                        model=self.settings.gemini_model,
+                        sources=sources,
+                        is_grounded=exact,
+                        mode="extract" if exact else "summary",
+                    )
+                    return
+                result["notice"] = (
+                    "Generated citations could not be verified. Showing a matching passage."
+                )
+            except (ProviderError, TimeoutError):
+                result["notice"] = "Generation unavailable. Showing a matching passage."
+            finally:
+                result["latency"]["llm_ms"] = elapsed(start)
+        top = hits[0]
+        result.update(
+            answer=top.chunk.text,
+            mode="extract",
+            is_grounded=True,
+            sources=[source(top, top.chunk.text)],
+        )

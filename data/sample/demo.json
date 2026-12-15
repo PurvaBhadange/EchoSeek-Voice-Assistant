@@ -1,0 +1,82 @@
+[
+  {
+    "id": "p101",
+    "title": "Retrieval-augmented generation",
+    "text": "Retrieval-Augmented Generation (RAG) is an architectural pattern in AI that enhances Large Language Models by retrieving relevant factual documents from an external knowledge base before generating an answer. RAG reduces hallucinations and grounds responses in verified data.",
+    "language": "en",
+    "source": "Demo",
+    "query": "what is retrieval augmented generation in artificial intelligence"
+  },
+  {
+    "id": "p102",
+    "title": "Vector embeddings",
+    "text": "Vector embeddings represent text as dense mathematical vectors in a high-dimensional space. Words or sentences with similar semantic meanings are placed close together in this vector space. Semantic search uses distance metrics like cosine similarity or dot product to find relevant documents even when exact keyword matches are absent.",
+    "language": "en",
+    "source": "Demo",
+    "query": "how vector embeddings work in semantic search"
+  },
+  {
+    "id": "p103",
+    "title": "Speech recognition latency",
+    "text": "Speech-to-Text (STT) latency optimization involves streaming audio buffers over WebSocket connections, selecting lightweight acoustic models like Sarvam AI or ElevenLabs, and utilizing VAD (Voice Activity Detection) to process speech chunks immediately rather than waiting for silence.",
+    "language": "en",
+    "source": "Demo",
+    "query": "what is speech to text latency optimization"
+  },
+  {
+    "id": "p104",
+    "title": "FAISS",
+    "text": "FAISS (Facebook AI Similarity Search) is an open-source library for efficient similarity search and clustering of dense vectors. It contains algorithms that search in sets of vectors of any size, up to ones that may not fit in RAM. It offers GPU support and HNSW indexing for sub-millisecond search.",
+    "language": "en",
+    "source": "Demo",
+    "query": "what is FAISS vector search library"
+  },
+  {
+    "id": "p105",
+    "title": "Geography of Goa",
+    "text": "Goa is a state located on the southwestern coast of India within the Konkan region. It is bounded by Maharashtra to the north and Karnataka to the east and south, with the Arabian Sea forming its western coast. It is India's smallest state by area.",
+    "language": "en",
+    "source": "Demo",
+    "query": "where is Goa located in India"
+  },
+  {
+    "id": "p106",
+    "title": "Sarvam AI",
+    "text": "Sarvam AI is an Indian AI research organization focused on building generative AI models and voice infrastructure tailored for Indic languages and regional accents. Sarvam provides fast Speech-to-Text (STT) APIs optimized for Indian English and native Indian languages.",
+    "language": "en",
+    "source": "Demo",
+    "query": "what is Sarvam AI known for"
+  },
+  {
+    "id": "p107",
+    "title": "Latency percentiles",
+    "text": "P50 latency represents the median response time where 50% of requests are faster. P70 is the 70th percentile, and P100 represents the worst-case maximum latency recorded across all requests. Percentile measurement helps identify long-tail network and model delays.",
+    "language": "en",
+    "source": "Demo",
+    "query": "how to measure P50 P70 and P100 latency in software systems"
+  },
+  {
+    "id": "p108",
+    "title": "RAG guardrails",
+    "text": "Guardrails in RAG pipelines validate incoming user prompts and outgoing generated answers. Grounding guardrails verify that every statement in the generated answer is directly supported by retrieved context passages, rejecting ungrounded or off-topic responses.",
+    "language": "en",
+    "source": "Demo",
+    "query": "what are RAG guardrails and hallucination prevention"
+  },
+  {
+    "id": "p109",
+    "title": "Multilingual E5",
+    "text": "intfloat/multilingual-e5-small is a 12-layer Transformer embedding model trained on multilingual text pairs. It maps queries and passages into a shared 384-dimensional vector space with prefix instructions like 'query: ' and 'passage: ' for asymmetric retrieval.",
+    "language": "en",
+    "source": "Demo",
+    "query": "multilingual e5 small embedding model features"
+  },
+  {
+    "id": "p110",
+    "title": "Gemini 1.5 Flash",
+    "text": "Google Gemini 1.5 Flash is a lightweight, multimodal model optimized for high frequency, low latency tasks. It features a massive context window of up to 1 million tokens and strong structured JSON extraction abilities.",
+    "language": "en",
+    "source": "Demo",
+    "query": "what is Google Gemini 1.5 flash model"
+  }
+]

@@ -1,78 +1,85 @@
-"""
-Pipeline Latency Optimization & Stage Breakdown Benchmark
-Hacker House Goa 2026 — Task 2: Voice-Enabled RAG Model
+"""Measure warm HTTP requests in-process. External calls require explicit opt-in."""
 
-Measures warm pipeline latency across 10 iterations:
-- STT Latency
-- Query Embedding Latency
-- FAISS Vector Search Latency
-- Guardrails Evaluation Latency
-- LLM Generation Latency
-- TOTAL Pipeline Latency
-"""
-
-import os
-import sys
-import time
+import argparse
 import json
+import sys
+from collections import Counter
+from pathlib import Path
+from secrets import token_hex
+from tempfile import TemporaryDirectory
+from time import perf_counter
+
 import numpy as np
+from fastapi.testclient import TestClient
 
-# Add backend directory to sys.path
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../backend")))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
+from app.config import Settings
+from app.main import create_app
 
-from app.api.pipeline import pipeline_services
-from app.core.optimizer import LatencyOptimizer
 
-def benchmark_pipeline_latency():
-    print("=" * 75)
-    print("PIPELINE LATENCY OPTIMIZATION & STAGE BREAKDOWN BENCHMARK")
-    print("=" * 75)
+def bench(cfg, args):
+    headers = {"x-workspace-token": token_hex(32)}
+    if cfg.access_key:
+        headers["Authorization"] = "Bearer " + cfg.access_key.get_secret_value()
+    audio = args.wav.read_bytes() if args.wav else None
+    rows = []
+    modes = Counter()
+    with TestClient(create_app(cfg), headers=headers) as client:
+        qs = client.get("/api/v1/datasets").raise_for_status().json()["examples"]
+        if not qs and not audio:
+            raise ValueError("The corpus needs example queries")
+        for i in range(args.n + 1):
+            start = perf_counter()
+            if audio:
+                res = client.post(
+                    "/api/v1/voice-query",
+                    files={"file": ("voice.wav", audio, "audio/wav")},
+                    data={"language": args.language, "use_gemini": args.live},
+                )
+            else:
+                res = client.post(
+                    "/api/v1/query", json={"query": qs[i % len(qs)], "use_gemini": args.live}
+                )
+            data = res.raise_for_status().json()
+            elapsed = (perf_counter() - start) * 1000
+            if i:
+                rows.append(dict(data["latency"], http_ms=elapsed))
+                modes[data.get("notice") or data["mode"]] += 1
+    metrics = {}
+    for field in rows[0]:
+        times = [r[field] for r in rows if r[field] is not None]
+        if times:
+            metrics[field] = {
+                "samples": len(times),
+                **{
+                    f"p{p}": round(float(np.percentile(times, p)), 3) for p in (50, 70, 95, 99, 100)
+                },
+            }
+    print(
+        json.dumps(
+            {
+                "samples": len(rows),
+                "live": args.live,
+                "voice": bool(audio),
+                "outcomes": modes,
+                "ms": metrics,
+            },
+            indent=2,
+        )
+    )
 
-    print("[*] Pre-warming pipeline services...")
-    pipeline_services.initialize()
-    optimizer = LatencyOptimizer(pipeline_services.embedding_engine)
-    optimizer.prewarm()
-
-    queries = [
-        "What is Retrieval Augmented Generation?",
-        "How do vector embeddings work in semantic search?",
-        "what is speech to text latency optimization",
-        "What is Retrieval Augmented Generation?", # Test Cache Hit
-        "What is FAISS vector search library"
-    ]
-
-    print("\n" + "-" * 75)
-    print("WARM PIPELINE EXECUTION BENCHMARKS (Target: < 200 ms)")
-    print("-" * 75)
-
-    total_warm_times = []
-
-    for i, q in enumerate(queries, start=1):
-        # Measure Query Embedding + Cache
-        vec, is_hit, emb_ms = optimizer.get_cached_query_embedding(q)
-
-        # Measure FAISS Vector Search
-        results, search_ms = pipeline_services.vector_store.search(vec, top_k=2, score_threshold=0.70)
-
-        # Measure Harness + Guardrails Execution
-        harness_out = pipeline_services.harness.run(query=q, top_k=2, score_threshold=0.70)
-        guardrail_res = pipeline_services.guardrails.process_guardrails(q, harness_out.answer, results)
-
-        total_warm_times.append(harness_out.latency.total_ms)
-
-        cache_str = "CACHE HIT! (<0.1ms)" if is_hit else "CACHE MISS"
-        print(f"\n[Iteration {i}] Query: \"{q}\" ({cache_str})")
-        print(f"  • Embedding Latency   : {emb_ms:.2f} ms")
-        print(f"  • FAISS Search Latency: {search_ms:.3f} ms")
-        print(f"  • LLM Latency         : {harness_out.latency.llm_ms:.2f} ms")
-        print(f"  • TOTAL Pipeline Time : {harness_out.latency.total_ms:.2f} ms")
-
-    avg_total = sum(total_warm_times) / len(total_warm_times)
-    print("\n" + "=" * 75)
-    print(f"LATENCY BENCHMARK SUMMARY:")
-    print(f"  • Average Warm Pipeline Latency: {avg_total:.2f} ms")
-    print(f"  • Fast-path Cache Hit Latency  : {total_warm_times[3]:.2f} ms")
-    print("=" * 75)
 
 if __name__ == "__main__":
-    benchmark_pipeline_latency()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("-n", type=int, default=10)
+    parser.add_argument("--live", action="store_true")
+    parser.add_argument("--wav", type=Path)
+    parser.add_argument("--language", default="en-IN")
+    args = parser.parse_args()
+    with TemporaryDirectory() as tmp:
+        cfg = Settings(data_dir=Path(tmp), requests_per_minute=max(60, args.n + 5))
+        if args.n < 1 or (args.wav and not args.live):
+            parser.error("Use positive n. Audio requires --live.")
+        if args.live and (not cfg.gemini_api_key or (args.wav and not cfg.sarvam_api_key)):
+            parser.error("Live runs require the corresponding provider credentials")
+        bench(cfg, args)
