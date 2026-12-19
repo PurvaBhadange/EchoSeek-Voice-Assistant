@@ -2,7 +2,7 @@
 
 Ask questions by text or voice, inspect the passages behind each match and add your own documents. EchoSeek runs multilingual E5 and FAISS on the API server. The browser starts in direct excerpt mode. Gemini summaries and Sarvam transcription are optional.
 
-**Scope** — This configuration targets a single server for a trusted group. The bundled corpus contains ten hand-written English examples. The [MSMARCO-XI importer](#use-msmarco-xi) loads a separate, genuine validation subset. Search works across languages, but direct excerpts always retain their source language.
+**Scope** — This configuration targets a single server for a trusted group. The [bundled library](data/sample/README.md) contains 90 source-linked passages covering 45 topics in English and Hindi. The [MSMARCO-XI importer](#use-msmarco-xi) loads a separate, genuine validation subset. Search works across languages, but direct excerpts always retain their source language.
 
 ## Run locally
 
@@ -20,7 +20,7 @@ python scripts/start_dev.py
 
 Open [localhost:5173](http://localhost:5173). The API listens on port 8000. The first start downloads pinned multilingual E5 and Whisper Base model files from Hugging Face. Allow time for the download and indexing. Set `HF_HUB_OFFLINE=1` after the first successful load for offline search. If port 8000 is taken, use `python scripts/start_dev.py --port 8765`.
 
-Try “Where is Goa located in India?” and “गोवा भारत के किस तट पर स्थित है?” Both should retrieve the Goa passage. Try “What is the population of Tokyo?” to check the insufficient-evidence response on the demo collection.
+Try “Where is Goa located in India?” and “गोवा भारत के किस तट पर स्थित है?” Both should retrieve the geography of Goa in the language of the question. Try “What is the population of Tokyo?” to check the insufficient-evidence response on the demo collection.
 
 - **Ask** defaults to EchoSeek dictation when recording and Whisper are available. Tap the mic, speak for up to 30 seconds, then tap Stop. The server transcribes the audio with Whisper without sending it to a third-party speech API. Review the text and press the arrow to search. You can also type, select Browser dictation or choose Sarvam if configured. Browser speech support and voices depend on the device. Microphone access requires HTTPS or localhost. The selected browser may send audio to its speech service.
 - **Explore** shows raw cosine similarity. Adjusting its threshold only affects exploration. The API enforces an independent minimum for answers.
@@ -64,6 +64,7 @@ python scripts/start_dev.py --check
 python -m pytest -q
 ruff check backend/app scripts tests
 python scripts/evaluate_retrieval.py
+python scripts/evaluate_retrieval.py --examples
 python scripts/benchmark_latency.py -n 30
 npm --prefix frontend run build
 ```

@@ -13,7 +13,7 @@ from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
 from app.api.pipeline import router
-from app.config import Settings
+from app.config import ROOT, Settings
 from app.core.embedding import MODEL, REVISION, EmbeddingEngine
 from app.core.harness import Pipeline
 from app.core.vector_store import Store
@@ -115,6 +115,8 @@ def create_app(settings=None, engine=None, transport=None):
                 "top_k": cfg.top_k,
                 "score_threshold": cfg.score_threshold,
                 "corpus": sorted({d.source for d in pipeline.store.docs}) if pipeline else [],
+                "demo": cfg.corpus.resolve() == ROOT / "data/sample/demo.json",
+                "passages": len(base.chunks) if base else 0,
             },
             status_code=200 if ready else 503,
         )

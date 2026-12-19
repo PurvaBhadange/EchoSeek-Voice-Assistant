@@ -1,5 +1,6 @@
 """Evaluate actual passage IDs on the configured corpus. No generation or private data."""
 
+import argparse
 import json
 import sys
 from collections import defaultdict
@@ -15,8 +16,14 @@ DEMO_CASES = {
     "What is RAG?": {"p101"},
     "What is Retrieval Augmented Generation?": {"p101"},
     "Where is Goa located in India?": {"p105"},
-    "गोवा भारत के किस तट पर स्थित है?": {"p105"},
-    "Sarvam AI किस लिए प्रसिद्ध है?": {"p106"},
+    "गोवा भारत के किस तट पर स्थित है?": {"p105-hi"},
+    "Sarvam AI किस लिए प्रसिद्ध है?": {"p106-hi"},
+    "Who is the CEO of Sarvam AI?": {"p111"},
+    "What is the capital of Goa?": {"p126"},
+    "गोवा की जनसंख्या कितनी है?": {"p127-hi"},
+    "Where is the Taj Mahal?": {"p135"},
+    "Which sea borders Goa?": {"p105"},
+    "When was Sarvam founded?": {"p111"},
     "What is FAISS?": {"p104"},
     "How do vector embeddings work?": {"p102"},
     "Who won the cricket world cup in 2011?": set(),
@@ -57,11 +64,16 @@ def evaluate(store, cases):
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--examples", action="store_true", help="Use the example query on every passage"
+    )
+    args = parser.parse_args()
     with TemporaryDirectory() as tmp:
         cfg = Settings(data_dir=Path(tmp))
         store = Store(cfg, EmbeddingEngine())
         cases = defaultdict(set)
-        if cfg.corpus.resolve() == ROOT / "data/sample/demo.json":
+        if not args.examples and cfg.corpus.resolve() == ROOT / "data/sample/demo.json":
             cases = DEMO_CASES
         else:
             for doc in store.docs:

@@ -12,7 +12,7 @@ from app.config import ROOT, Settings
 from app.core.chunker import Document, split_document
 from app.core.doc_parser import extract_text_from_file_bytes
 from app.core.embedding import DIM
-from app.core.vector_store import Index, Store
+from app.core.vector_store import Index, Store, read_corpus
 from app.main import create_app
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
@@ -43,7 +43,8 @@ class Encoder:
         return self.vector(text)
 
     def embed_passages(self, texts):
-        return np.stack([self.vector(t) for t in texts])
+        # Give the geography fixture a unique vector among the Goa passages.
+        return np.stack([self.vector(t if "Konkan region" in t else t.replace("Goa", "")) for t in texts])
 
 
 @pytest.fixture
@@ -241,7 +242,7 @@ def test_citations_and_failure_handling(cfg, variant):
             raise httpx.ConnectTimeout("provider unavailable")
         citation = {
             "chunk_id": "p105:0",
-            "quote": "Goa is a state located on the southwestern coast of India",
+            "quote": "Goa is on the southwestern coast of India",
         }
         if variant == "wrong_id":
             citation["chunk_id"] = "unknown"
@@ -282,6 +283,21 @@ def test_translation_mapping():
     assert doc.id == "xi-hi-12-1" and doc.language == "hi" and doc.text == "गोवा"
 
 
+def test_demo_provenance_and_language_pairs(cfg):
+    docs = read_corpus(cfg.corpus)
+    pairs = {doc.id: doc for doc in docs}
+    assert len(docs) >= 90
+    assert len({d.text for d in docs}) == len({d.query for d in docs}) == len(docs)
+    for doc in docs:
+        assert doc.query and doc.source and doc.url and doc.url.scheme == "https"
+        assert len(doc.text) <= cfg.chunk_size
+        base = doc.id.removesuffix("-hi")
+        en, hi = pairs[base], pairs[base + "-hi"]
+        assert (en.language, hi.language) == ("en", "hi")
+        assert (en.source, en.url) == (hi.source, hi.url)
+        assert any("\u0900" <= ch <= "\u097f" for ch in hi.text)
+
+
 @pytest.mark.model
 def test_real_retrieval(cfg):
     from app.core.embedding import EmbeddingEngine
@@ -291,6 +307,8 @@ def test_real_retrieval(cfg):
     store = Store(cfg, EmbeddingEngine())
     report = evaluate(store, DEMO_CASES)
     assert report["mrr"] == 1 and report["false_positive_rate"] == 0, report
+    examples = evaluate(store, {doc.query: {doc.id} for doc in store.docs})
+    assert examples["hit_rate"] >= 0.95 and examples["mrr"] >= 0.9, examples
 
 
 def test_no_external_generation_by_default(cfg):
