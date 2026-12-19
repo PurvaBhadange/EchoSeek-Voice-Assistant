@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from "react";
 import { UploadCloud, Trash2 } from "lucide-react";
 import { api } from "./apiConfig";
-export default function DatasetIngestion() {
+export default function DatasetIngestion({ onAsk }) {
   const [data, setData] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [added, setAdded] = useState(null);
   const [file, setFile] = useState(null);
   const [text, setText] = useState("");
   async function load() {
@@ -38,9 +39,11 @@ export default function DatasetIngestion() {
     setBusy(true);
     setError("");
     setNotice("");
+    setAdded(null);
     try {
       const item = await api("ingest", { method: "POST", body });
-      setNotice(item.title + " indexed · " + item.chunks_added + " chunks");
+      setNotice(item.title + " indexed");
+      setAdded(item);
       setFile(null);
       setText("");
       form.reset();
@@ -61,6 +64,7 @@ export default function DatasetIngestion() {
     setBusy(true);
     setError("");
     setNotice("");
+    setAdded(null);
     try {
       await api("datasets/" + id, { method: "DELETE" });
       await load();
@@ -73,6 +77,10 @@ export default function DatasetIngestion() {
   return (
     <section className="stack">
       <h2>Library</h2>
+      <p>
+        Add a PDF, guide or note. Choose a file below to ask questions about
+        just that document.
+      </p>
       {data && (
         <p>
           {data.base_chunks} shared passages from {data.corpus.length} sources ·{" "}
@@ -131,7 +139,16 @@ export default function DatasetIngestion() {
           {busy ? "Updating…" : "Add to library"}
         </button>
       </form>
-      {notice && <p role="status">{notice}</p>}
+      {notice && (
+        <div className="row" role="status">
+          {notice}
+          {added && (
+            <button className="primary" onClick={() => onAsk(added)}>
+              Ask this document
+            </button>
+          )}
+        </div>
+      )}
       {error && <p role="alert">{error}</p>}
       <h3>In this browser’s workspace</h3>
       <p>
@@ -143,6 +160,9 @@ export default function DatasetIngestion() {
           <strong>
             {d.title} · {d.chunks} chunks
           </strong>
+          <button className="secondary" onClick={() => onAsk(d)}>
+            Search this file
+          </button>
           <button
             className="icon"
             aria-label={"Delete " + d.title}

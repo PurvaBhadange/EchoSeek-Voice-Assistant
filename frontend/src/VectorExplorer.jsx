@@ -30,10 +30,10 @@ export default function VectorExplorer({ options }) {
   }
   return (
     <section className="stack">
-      <h2>Vector explorer</h2>
+      <h2>Explore passages</h2>
       <p>
-        Inspect raw FAISS matches. Cosine similarity measures how closely a
-        passage matches the question.
+        Search across your uploads and the shared library. Compare the original
+        passages and see how closely each matches your search.
       </p>
       <form className="stack card" onSubmit={search}>
         <label>

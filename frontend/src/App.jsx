@@ -5,9 +5,11 @@ import {
   Globe2,
   ChevronDown,
   Settings,
-  Orbit as OrbitIcon,
-  MapPin,
-  Sparkles,
+  Plus,
+  Square,
+  FileText,
+  BookOpen,
+  ShieldCheck,
   ArrowUp,
   History,
   Library,
@@ -15,14 +17,12 @@ import {
   ArrowUpRight,
   RefreshCw,
   AudioLines,
-  BrainCircuit,
 } from "lucide-react";
 import { api } from "./apiConfig";
 import { BrowserSpeech, canRecord, useVoice } from "./voice";
 import DatasetIngestion from "./DatasetIngestion";
 import QueryHistory from "./QueryHistory";
 import VectorExplorer from "./VectorExplorer";
-import Orb from "./Orb";
 import { Result } from "./Results";
 
 const tabs = [
@@ -44,12 +44,18 @@ const samples = [
   "What is RAG?",
   "चंद्रयान-3 कब उतरा था?",
 ];
-const icons = [MapPin, BrainCircuit, OrbitIcon];
+const topics = ["Geography", "Artificial intelligence", "Space science"];
 
 export default function App() {
   const [health, setHealth] = useState(null);
   const [error, setError] = useState("");
   const [tab, setTab] = useState("Ask");
+  const [selectedFile, setSelectedFile] = useState(null);
+  function navigate(next, file = null) {
+    setSelectedFile(file);
+    setTab(next);
+    window.scrollTo(0, 0);
+  }
   const [locked, setLocked] = useState(false);
   const [key, setKey] = useState("");
   const [opts, setOpts] = useState(null);
@@ -104,7 +110,9 @@ export default function App() {
               <button
                 key={title}
                 aria-current={tab === title ? "page" : undefined}
-                onClick={() => setTab(title)}
+                onClick={() => {
+                  if (title !== tab) navigate(title);
+                }}
               >
                 <Icon />
                 {title}
@@ -112,9 +120,13 @@ export default function App() {
             ))}
           </nav>
           <div className="actions">
-            <span className={health ? "status" : "status offline"}>
-              {health ? "Ready" : error ? "Offline" : "Connecting"}
-            </span>
+            <button
+              className="primary add"
+              disabled={!health || locked}
+              onClick={() => navigate("Library")}
+            >
+              <Plus /> Add document
+            </button>
             <button
               aria-label="Settings"
               className="icon"
@@ -156,10 +168,19 @@ export default function App() {
         )}
         {health && opts && !locked && (
           <>
-            {tab === "Ask" && <Console health={health} opts={opts} />}
+            {tab === "Ask" && (
+              <Console
+                health={health}
+                opts={opts}
+                file={selectedFile}
+                clearFile={() => setSelectedFile(null)}
+              />
+            )}
             {tab === "Explore" && <VectorExplorer options={opts} />}
             {tab === "History" && <QueryHistory />}
-            {tab === "Library" && <DatasetIngestion />}
+            {tab === "Library" && (
+              <DatasetIngestion onAsk={(doc) => navigate("Ask", doc)} />
+            )}
             <dialog ref={dialog} aria-labelledby="settings-title">
               <div className="stack">
                 <div className="row">
@@ -243,7 +264,7 @@ export default function App() {
   );
 }
 
-function Console({ health, opts }) {
+function Console({ health, opts, file, clearFile }) {
   const whisper = Boolean(canRecord && health.whisper_model);
   const [provider, setProvider] = useState(
     whisper
@@ -292,12 +313,14 @@ function Console({ health, opts }) {
         body = new FormData();
         body.set("file", audio, "voice.wav");
         body.set("language", language);
+        if (file) body.set("document_id", file.id);
         for (const [k, v] of Object.entries(opts)) body.set(k, String(v));
       } else {
         body = {
           ...opts,
           query: text.trim(),
           input_mode: speech?.mode ?? "text",
+          document_id: file?.id,
         };
       }
       const data = await api(audio ? "voice-query" : "query", {
@@ -342,203 +365,260 @@ function Console({ health, opts }) {
   });
   const listening = voice.state === "recording";
   const recording = voice.state !== "idle";
+  const toggleRecording = listening
+    ? voice.stop
+    : () => {
+        setResult(null);
+        voice.start();
+      };
+  const micDisabled = busy || !provider || (recording && !listening);
+  const micLabel = listening ? "Stop recording" : "Start recording";
   return (
     <section className="console">
-      <div className="intro">
-        <h1>
-          Ask your <em>library.</em>
-        </h1>
-        <p>
-          {health.demo ? "English & Hindi" : "Your collection"} <span>·</span>{" "}
-          {health.passages} shared passages <span>·</span>{" "}
-          {opts.use_gemini ? "Gemini summaries" : "Direct excerpts"}
-        </p>
-      </div>
-      <div className="studio">
-        <div className={"sound " + (listening ? "active" : "")}>
-          <Wave />
-          <Orb
-            active={listening}
-            disabled={busy || !provider || (recording && !listening)}
-            onClick={
-              listening
-                ? voice.stop
-                : () => {
-                    setResult(null);
-                    voice.start();
-                  }
-            }
-          />
-          <Wave />
-        </div>
-        <div aria-live="polite" className="caption">
-          {listening
-            ? "Listening · " +
-              voice.seconds +
-              "s / 30s" +
-              (provider === "whisper"
-                ? " · Stop to send audio to EchoSeek"
-                : "")
-            : voice.state === "transcribing"
-              ? "Transcribing on EchoSeek…"
-              : recording
-                ? "Preparing audio…"
-                : !provider
-                  ? "Speech unavailable in this browser"
-                  : provider === "whisper"
-                    ? dictation
-                      ? "Review the transcript, then send your question"
-                      : "Tap the mic to speak"
-                    : provider === "sarvam"
-                      ? "Stop to send audio to Sarvam AI · 30s max"
-                      : "Tap to dictate, then review your question"}
-        </div>
-        {recording && (
-          <button className="center" onClick={voice.cancel}>
-            {voice.state === "transcribing"
-              ? "Cancel transcription"
-              : "Cancel recording"}
-          </button>
-        )}
-        <form
-          className="question"
-          onSubmit={(e) => {
-            e.preventDefault();
-            ask(query, null, dictation);
-          }}
-        >
-          <Sparkles aria-hidden="true" />
-          <input
-            aria-label="Question"
-            disabled={busy || recording}
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setError("");
-              if (!e.target.value.trim()) setDictation(null);
-              setResult(null);
+      <div className="hero">
+        <div className="studio">
+          <div className="eyebrow">
+            <AudioLines /> Voice-powered search
+          </div>
+          <h1>
+            Ask your {file ? "file" : "documents"}.<br />
+            <em>
+              {window.speechSynthesis
+                ? "Hear the answer."
+                : "Find the passage."}
+            </em>
+          </h1>
+          <p className="intro">
+            {file
+              ? "Speak or type a question to search only the selected document."
+              : "Can’t remember which page? Ask by voice or text. EchoSeek searches your PDFs and notes and shows you the passage and its source."}
+          </p>
+          {file && (
+            <div className="scope">
+              <FileText />
+              <strong>{file.title}</strong>
+              <button
+                disabled={recording || busy}
+                onClick={() => {
+                  setResult(null);
+                  setError("");
+                  clearFile();
+                }}
+                aria-label="Search the whole library"
+                title="Search the whole library"
+              >
+                <X />
+              </button>
+            </div>
+          )}
+          <form
+            className="question"
+            onSubmit={(e) => {
+              e.preventDefault();
+              ask(query, null, dictation);
             }}
-            maxLength={1000}
-            placeholder="Type your question…"
-          />
-          {busy ? (
+          >
             <button
+              id="record"
               type="button"
-              onClick={() => controller.current?.abort()}
-              aria-label="Cancel request"
+              className={listening ? "record live" : "record"}
+              aria-label={micLabel}
+              title={micLabel}
+              disabled={micDisabled}
+              onClick={toggleRecording}
             >
-              <X />
+              {listening ? <Square fill="currentColor" /> : <Mic />}
             </button>
-          ) : (
-            <button
-              aria-label="Ask"
-              className="primary"
-              disabled={recording || query.trim().length < 2}
-            >
-              <ArrowUp />
+            <input
+              aria-label="Question"
+              disabled={busy || recording}
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setError("");
+                if (!e.target.value.trim()) setDictation(null);
+                setResult(null);
+              }}
+              maxLength={1000}
+              placeholder={
+                listening
+                  ? "Listening…"
+                  : provider
+                    ? "Tap the mic or type a question…"
+                    : "Type your question…"
+              }
+            />
+            {busy ? (
+              <button
+                type="button"
+                onClick={() => controller.current?.abort()}
+                aria-label="Cancel request"
+              >
+                <X />
+              </button>
+            ) : (
+              <button
+                aria-label="Ask"
+                className="primary"
+                disabled={recording || query.trim().length < 2}
+              >
+                <ArrowUp />
+              </button>
+            )}
+          </form>
+          <div className="preferences">
+            <label>
+              <AudioLines />
+              <select
+                aria-label="Speech provider"
+                disabled={recording || busy || !provider}
+                value={provider}
+                onChange={(e) => {
+                  setError("");
+                  setProvider(e.target.value);
+                }}
+              >
+                {!provider && <option value="">Keyboard only</option>}
+                {whisper && <option value="whisper">EchoSeek dictation</option>}
+                {BrowserSpeech && (
+                  <option value="browser">Browser dictation</option>
+                )}
+                {health.sarvam_model && canRecord && (
+                  <option value="sarvam">Sarvam AI</option>
+                )}
+              </select>
+              <ChevronDown />
+            </label>{" "}
+            <label>
+              <Globe2 />
+              <select
+                aria-label="Language"
+                disabled={recording || busy || !provider}
+                value={language}
+                onChange={(e) => setLanguage(e.target.value)}
+              >
+                {Object.entries(langs).map(([v, l]) => (
+                  <option value={v} key={v}>
+                    {l}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown />
+            </label>
+          </div>
+          <div className="caption" aria-live="polite">
+            {listening
+              ? "Listening · " +
+                voice.seconds +
+                "s / 30s" +
+                (provider === "whisper"
+                  ? " · Stop to send audio to EchoSeek"
+                  : "")
+              : voice.state === "transcribing"
+                ? "Transcribing on EchoSeek…"
+                : recording
+                  ? "Preparing audio…"
+                  : !provider
+                    ? "Microphone unavailable. You can still type."
+                    : dictation
+                      ? "Review the transcript, then send your question."
+                      : provider === "sarvam"
+                        ? "Stop to send audio to Sarvam AI · 30s max"
+                        : ""}
+          </div>
+          {recording && (
+            <button className="secondary" onClick={voice.cancel}>
+              {voice.state === "transcribing"
+                ? "Cancel transcription"
+                : "Cancel recording"}
             </button>
           )}
-        </form>
-        <div className="preferences">
-          <label>
-            <AudioLines />
-            <select
-              aria-label="Speech provider"
-              disabled={recording || busy || !provider}
-              value={provider}
-              onChange={(e) => {
-                setError("");
-                setProvider(e.target.value);
-              }}
-            >
-              {!provider && <option value="">Keyboard only</option>}
-              {whisper && <option value="whisper">EchoSeek dictation</option>}
-              {BrowserSpeech && (
-                <option value="browser">Browser dictation</option>
-              )}
-              {health.sarvam_model && canRecord && (
-                <option value="sarvam">Sarvam AI</option>
-              )}
-            </select>
-            <ChevronDown />
-          </label>{" "}
-          <label>
-            <Globe2 />
-            <select
-              aria-label="Language"
-              disabled={recording || busy || !provider}
-              value={language}
-              onChange={(e) => setLanguage(e.target.value)}
-            >
-              {Object.entries(langs).map(([v, l]) => (
-                <option value={v} key={v}>
-                  {l}
-                </option>
-              ))}
-            </select>
-            <ChevronDown />
-          </label>
         </div>
+        <label
+          className={
+            "illustration" +
+            (listening ? " listening" : "") +
+            (micDisabled ? " unavailable" : "")
+          }
+          htmlFor="record"
+          aria-hidden="true"
+          title={micDisabled ? undefined : micLabel}
+        >
+          <img
+            src="/spoken-library.webp"
+            width="1402"
+            height="1122"
+            alt=""
+            fetchpriority="high"
+          />
+          {listening && (
+            <span>
+              <AudioLines />
+              Recording
+            </span>
+          )}
+        </label>
       </div>
-      {busy && <p role="status">Searching your library…</p>}
+      {busy && (
+        <p role="status">
+          {file ? "Searching this document…" : "Searching your library…"}
+        </p>
+      )}
       {error && <p role="alert">{error}</p>}
       {result && (
         <div ref={resultRef} aria-live="polite">
           <Result item={result} />
         </div>
       )}
-      {!result && !busy && examples.length > 0 && (
-        <div className="examples">
-          <div className="divider">Try asking</div>
-          <div className="suggestions">
-            {examples.map((q, i) => {
-              const Icon = icons[i] || Sparkles;
-              return (
-                <button key={i} disabled={recording} onClick={() => ask(q)}>
-                  <Icon />
-                  {q}
-                  <ArrowUpRight />
-                </button>
-              );
-            })}
+      {!result && !busy && !file && examples.length > 0 && (
+        <section className="examples">
+          <div className="row">
+            <h2>{health.demo ? "Try the sample library" : "Try a question"}</h2>
+            <small>
+              <BookOpen />
+              {health.passages} shared passages{" "}
+              {health.demo && " · English & Hindi"}
+            </small>
           </div>
-        </div>
+          <div className="suggestions">
+            {examples.map((q, i) => (
+              <button
+                key={q}
+                aria-label={q}
+                disabled={recording}
+                onClick={() => ask(q)}
+              >
+                {health.demo && (
+                  <span
+                    aria-hidden="true"
+                    className={"example-art example-" + i}
+                  />
+                )}
+                <span>
+                  {health.demo && <small>{topics[i]}</small>}
+                  <span lang={health.demo && i === 2 ? "hi" : undefined}>
+                    {q}
+                  </span>
+                </span>
+                <ArrowUpRight />
+              </button>
+            ))}
+          </div>
+        </section>
       )}
       <p className="fine">
-        {provider === "whisper"
-          ? "Up to 30 seconds of audio goes to EchoSeek for transcription when recording ends. Audio is not saved."
-          : provider === "browser"
-            ? "Browser dictation may send audio to your browser’s speech service."
-            : provider === "sarvam"
-              ? "Stopping sends the recording to Sarvam for transcription."
-              : ""}{" "}
-        The last 50 questions and results stay in this workspace until cleared
-        in History.
+        <ShieldCheck aria-hidden="true" />
+        <span>
+          {provider === "whisper"
+            ? "Up to 30 seconds of audio goes to EchoSeek for transcription when recording ends. Audio is not saved."
+            : provider === "browser"
+              ? "Browser dictation may send audio to your browser’s speech service."
+              : provider === "sarvam"
+                ? "Stopping sends the recording to Sarvam for transcription."
+                : ""}{" "}
+          Review or clear your last 50 questions in History.
+        </span>
       </p>
     </section>
-  );
-}
-function Wave() {
-  return (
-    <div className="wave" aria-hidden="true">
-      {Array.from({ length: 58 }, (_, i) => {
-        const profile =
-          Math.sin(i * 0.063) ** 2 * 0.44 + Math.sin(i * 0.158) ** 4 * 0.6;
-        return (
-          <i
-            key={i}
-            style={{
-              height:
-                2 +
-                (0.08 + Math.abs(Math.sin(i * 7.31)) ** 2) *
-                  profile *
-                  (10 + i * 1.55) +
-                "%",
-              animationDelay: -i * 0.075 + "s",
-            }}
-          />
-        );
-      })}
-    </div>
   );
 }

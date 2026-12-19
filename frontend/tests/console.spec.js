@@ -214,3 +214,42 @@ test("compact voice console works without motion and cites the Hindi source", as
     "https://science.nasa.gov/mission/chandrayaan-3/",
   );
 });
+
+test("upload, ask one file, hear its passage and return to the whole library", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    window.speechSynthesis.speak = (utterance) => {
+      window.spoken = utterance.text;
+      utterance.onend?.();
+    };
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Add document" }).click();
+  await page.getByLabel("Title (optional)").fill("Field notes");
+  await page
+    .getByLabel("Or paste text")
+    .fill("The tracking name of our first mission is Comet Sapphire.");
+  await page.getByRole("button", { name: "Add to library" }).click();
+  await page.getByRole("button", { name: "Ask this document" }).click();
+  await expect(page.locator(".scope")).toContainText("Field notes");
+  await expect(page.locator(".examples")).toHaveCount(0);
+  const ask = async (question) => {
+    await page.getByLabel("Question").fill(question);
+    await page.getByLabel("Question").press("Enter");
+  };
+  await ask("What is the tracking name of our first mission?");
+  await expect(page.locator(".answer")).toContainText("Comet Sapphire");
+  await expect(page.locator(".attribution")).toContainText("Field notes");
+  await page.getByRole("button", { name: "Listen" }).click();
+  expect(await page.evaluate(() => window.spoken)).toContain("Comet Sapphire");
+  await ask("Where is Goa located?");
+  await expect(page.getByText("Insufficient evidence")).toBeVisible();
+  await page.getByLabel("Search the whole library").click();
+  await page.getByLabel("Question").press("Enter");
+  await expect(page.locator(".answer")).toContainText("Konkan");
+  await page.getByRole("button", { name: "Library", exact: true }).click();
+  page.once("dialog", (d) => d.accept());
+  await page.getByLabel("Delete Field notes").click();
+  await expect(page.getByText(/Field notes/)).toHaveCount(0);
+});

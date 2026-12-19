@@ -14,6 +14,8 @@ The shared JSON corpus is read and embedded at startup. The API stores extracted
 
 `POST /api/v1/ingest` accepts one file or pasted text and optional `title` and `source_url`. `GET /api/v1/datasets` lists only the current workspace's uploads. `DELETE /api/v1/datasets/{doc_id}` removes an upload. `GET` and `DELETE` on `/api/v1/history` operate on the current workspace. `POST /api/v1/search` returns raw matching excerpts.
 
+An optional `document_id` on `/query`, `/voice-query` or `/search` limits retrieval to one upload. The server skips the shared index and selects chunks using both the authenticated workspace and the document ID. A missing or inaccessible document yields the same error. The server never widens the search automatically.
+
 The browser keeps a cryptographically random workspace token in local storage and the optional server key in session storage. The server hashes workspace tokens. Anyone with a token and the required server key can access that workspace. Clearing browser data can orphan a workspace. Shared browser profiles share a token. Keep database files, backups and tokens private. The database stores plaintext content. Use encrypted disks and control backup retention.
 
 ## Deploy a trusted single-instance service

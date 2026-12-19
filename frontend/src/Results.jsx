@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Volume2, Square, ExternalLink } from "lucide-react";
+import { BookOpen, Volume2, Square, ExternalLink } from "lucide-react";
 
 const modes = {
   extract: "Matching passage",
@@ -69,6 +69,7 @@ function Timings({ item }) {
 
 export function Result({ item }) {
   const [speaking, setSpeaking] = useState(false);
+  const [playbackError, setPlaybackError] = useState(false);
   useEffect(() => () => window.speechSynthesis?.cancel(), [item]);
   function listen() {
     if (speaking) {
@@ -77,13 +78,19 @@ export function Result({ item }) {
       return;
     }
     speechSynthesis.cancel();
+    setPlaybackError(false);
     const utterance = new SpeechSynthesisUtterance(item.answer);
     const match = /[\u0900-\u097F]/.test(item.answer) ? "hi-IN" : undefined;
     utterance.lang =
       item.sources?.[0]?.language === "und"
         ? match || "en"
         : match || item.sources?.[0]?.language || "en";
-    utterance.onend = utterance.onerror = () => setSpeaking(false);
+    utterance.onend = () => setSpeaking(false);
+    utterance.onerror = (event) => {
+      setSpeaking(false);
+      if (!["canceled", "interrupted"].includes(event.error))
+        setPlaybackError(true);
+    };
     speechSynthesis.speak(utterance);
     setSpeaking(true);
   }
@@ -98,7 +105,21 @@ export function Result({ item }) {
           </button>
         )}
       </div>
+      {playbackError && (
+        <p role="alert">
+          Your browser couldn’t read this aloud. Check that a voice for this
+          language is installed on your device.
+        </p>
+      )}
       <small dir="auto">{item.query}</small>
+      {item.sources.length > 0 && (
+        <div className="attribution">
+          <BookOpen />
+          <span>
+            {item.sources[0].title} · {item.sources[0].source}
+          </span>
+        </div>
+      )}
       {item.notice && <p>{item.notice}</p>}
       <div dir="auto" className="answer">
         {item.answer}

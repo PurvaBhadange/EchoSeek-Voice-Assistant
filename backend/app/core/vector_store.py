@@ -128,13 +128,17 @@ class Store:
             )
         return len(chunks)
 
-    def search(self, owner, vector, k, threshold):
-        hits = self.base.search(vector, k, threshold) if self.base else []
+    def search(self, owner, vector, k, threshold, document_id=None):
+        # A selected upload replaces the shared library for this request.
+        hits = self.base.search(vector, k, threshold) if self.base and document_id is None else []
         with self.db() as db:
             rows = db.execute(
-                "SELECT metadata,vector FROM chunks JOIN documents ON documents.id=chunks.doc WHERE owner=? ORDER BY chunks.rowid",
-                (owner,),
+                """SELECT metadata,vector FROM chunks JOIN documents ON documents.id=chunks.doc
+                WHERE owner=? AND (? IS NULL OR documents.id=?) ORDER BY chunks.rowid""",
+                (owner, document_id, document_id),
             ).fetchall()
+        if document_id is not None and not rows:
+            raise ValueError("Document unavailable. Choose another file in Library.")
         if rows:
             private = Index(
                 [Chunk.model_validate_json(m) for m, _ in rows],

@@ -23,6 +23,7 @@ class Query(BaseModel):
     top_k: int | None = Field(None, ge=1, le=10)
     score_threshold: float | None = Field(None, ge=0, le=1)
     use_gemini: bool = False
+    document_id: str | None = Field(None, pattern=r"^[0-9a-f]{32}$")
     input_mode: Literal["text", "browser", "whisper"] = "text"
 
     def options(self, settings, explore=False):
@@ -45,6 +46,7 @@ async def answer(request, body, stt_ms=None):
             "sarvam" if stt_ms is not None else body.input_mode,
             stt_ms,
             body.use_gemini,
+            document_id=body.document_id,
         )
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
@@ -89,6 +91,7 @@ async def voice(
     top_k: int | None = Form(None, ge=1, le=10),
     score_threshold: float | None = Form(None, ge=0, le=1),
     use_gemini: bool = Form(False),
+    document_id: str | None = Form(None, pattern=r"^[0-9a-f]{32}$"),
 ):
     pipeline = request.app.state.pipeline
     if language not in LANGUAGES:
@@ -112,7 +115,13 @@ async def voice(
         raise HTTPException(422, "No usable transcript. Please record a clear, short question.")
     return await answer(
         request,
-        Query(query=text, top_k=top_k, score_threshold=score_threshold, use_gemini=use_gemini),
+        Query(
+            query=text,
+            top_k=top_k,
+            score_threshold=score_threshold,
+            use_gemini=use_gemini,
+            document_id=document_id,
+        ),
         elapsed(start),
     )
 
@@ -123,7 +132,11 @@ async def search(request: Request, body: Query):
     latency = {}
     try:
         hits = await pipeline.retrieve(
-            request.state.owner, body.query, *body.options(pipeline.settings, True), latency
+            request.state.owner,
+            body.query,
+            *body.options(pipeline.settings, True),
+            latency,
+            document_id=body.document_id,
         )
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc

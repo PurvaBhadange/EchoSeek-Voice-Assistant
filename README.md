@@ -20,6 +20,10 @@ python scripts/start_dev.py
 
 Open [localhost:5173](http://localhost:5173). The API listens on port 8000. The first start downloads pinned multilingual E5 and Whisper Base model files from Hugging Face. Allow time for the download and indexing. Set `HF_HUB_OFFLINE=1` after the first successful load for offline search. If port 8000 is taken, use `python scripts/start_dev.py --port 8765`.
 
+Use **Add document** to upload a file or paste your notes. Choose **Ask this document** once it is indexed. The file name above the input shows which document EchoSeek will search. Remove the selection with the × button to include the shared collection and all your uploads again. To revisit a document, choose **Library** and then **Search this file**.
+
+For a first search without uploading a document, choose a question from **Try the sample library**. Use **Listen** to hear the result with a browser voice. Expand **Sources** to inspect the retrieved text and follow a source link when available.
+
 Try “Where is Goa located in India?” and “गोवा भारत के किस तट पर स्थित है?” Both should retrieve the geography of Goa in the language of the question. Try “What is the population of Tokyo?” to check the insufficient-evidence response on the demo collection.
 
 - **Ask** defaults to EchoSeek dictation when recording and Whisper are available. Tap the mic, speak for up to 30 seconds, then tap Stop. The server transcribes the audio with Whisper without sending it to a third-party speech API. Review the text and press the arrow to search. You can also type, select Browser dictation or choose Sarvam if configured. Browser speech support and voices depend on the device. Microphone access requires HTTPS or localhost. The selected browser may send audio to its speech service.

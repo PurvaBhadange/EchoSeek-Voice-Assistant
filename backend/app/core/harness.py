@@ -21,19 +21,28 @@ class Pipeline:
         self.store = store
         self.client = client
 
-    async def retrieve(self, owner, query, k, threshold, latency):
+    async def retrieve(self, owner, query, k, threshold, latency, document_id=None):
         if not self.store.engine.fits(query, "query"):
             raise ValueError("Question exceeds 512 tokens. Please shorten it.")
         start = perf_counter()
         v = await run_in_threadpool(self.store.engine.embed_query, query)
         latency["embedding_ms"] = elapsed(start)
         start = perf_counter()
-        hits = await run_in_threadpool(self.store.search, owner, v, k, threshold)
+        hits = await run_in_threadpool(self.store.search, owner, v, k, threshold, document_id)
         latency["vector_search_ms"] = elapsed(start)
         return hits
 
     async def run(
-        self, owner, query, k, threshold, start, mode="text", stt_ms=None, use_gemini=False
+        self,
+        owner,
+        query,
+        k,
+        threshold,
+        start,
+        mode="text",
+        stt_ms=None,
+        use_gemini=False,
+        document_id=None,
     ):
         latency = {"stt_ms": stt_ms, "embedding_ms": None, "vector_search_ms": None, "llm_ms": None}
         result = {
@@ -54,7 +63,7 @@ class Pipeline:
         elif AMBIGUOUS.fullmatch(query):
             result.update(answer="Which person, place or topic do you mean?", mode="clarify")
         else:
-            hits = await self.retrieve(owner, query, k, threshold, latency)
+            hits = await self.retrieve(owner, query, k, threshold, latency, document_id)
             result.update(
                 answer="I couldn't find enough evidence. Try a more specific question or add a document.",
                 mode="no_evidence",

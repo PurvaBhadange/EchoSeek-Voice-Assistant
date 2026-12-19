@@ -44,7 +44,9 @@ class Encoder:
 
     def embed_passages(self, texts):
         # Give the geography fixture a unique vector among the Goa passages.
-        return np.stack([self.vector(t if "Konkan region" in t else t.replace("Goa", "")) for t in texts])
+        return np.stack(
+            [self.vector(t if "Konkan region" in t else t.replace("Goa", "")) for t in texts]
+        )
 
 
 @pytest.fixture
@@ -373,3 +375,18 @@ def test_whisper_transcribes_before_review(cfg):
         assert result["stt_ms"] > 0
         assert c.get(V + "history").json()["total_queries"] == 0
         assert c.app.state.pipeline.store.engine.calls == 0
+
+
+def test_selected_document_limits_answers_and_search_to_the_owners_file(client):
+    doc = client.post(V + "ingest", data={"text": "Sapphire is blue."}).json()
+    client.post(V + "ingest", data={"text": "Sapphire is another project."})
+    body = {"query": "Sapphire", "document_id": doc["id"]}
+    assert client.post(V + "query", json=body).json()["answer"] == "Sapphire is blue."
+    assert client.post(V + "search", json=body).json()["total_hits"] == 1
+    # Never fall back to the shared Goa entry while a file is selected.
+    body["query"] = "Where is Goa?"
+    assert client.post(V + "query", json=body).json()["mode"] == "no_evidence"
+    for route in ("query", "search"):
+        assert client.post(V + route, json=body, headers=B).status_code == 422
+    client.delete(V + "datasets/" + doc["id"]).raise_for_status()
+    assert client.post(V + "query", json=body).status_code == 422
