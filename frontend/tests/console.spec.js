@@ -299,11 +299,10 @@ test("scrolling carries the draft through every depth and returns to Ask", async
   await page.mouse.move(40, 320);
   await page.mouse.wheel(0, Math.round(offset * 0.55));
   await expect(current).toHaveText("Explore");
-  const reveal = await page
-    .locator(".shallows")
-    .evaluate((layer) => parseFloat(layer.style.getPropertyValue("--reveal")));
-  expect(reveal).toBeGreaterThan(0);
-  expect(reveal).toBeLessThan(100);
+  const depth = () =>
+    page.locator(".underwater").evaluate((c) => Number(c.dataset.depth));
+  await expect.poll(depth).toBeGreaterThan(0.42);
+  expect(await depth()).toBeLessThan(0.7);
   await page.locator("nav").getByText("History").click();
   await expect(current).toHaveText("History");
   await expect(page.locator("#history-title")).toBeInViewport();
@@ -333,4 +332,42 @@ test("leaving the surface cancels recording without uploading", async ({
   await page.locator("nav").getByText("Ask").click();
   await expect(page.getByLabel("Start recording")).toBeEnabled();
   expect(sent).toEqual([]);
+});
+
+test("each depth keeps swimming at rest and the motion control freezes the water", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await page.waitForSelector(".record");
+  await page.evaluate(async () => {
+    const scene = new Image();
+    scene.src = "/depth.webp";
+    await scene.decode();
+    await document.fonts.ready;
+  });
+  const motion = page.locator(".motion");
+  const water = page.locator(".underwater");
+  const capture = () =>
+    water.evaluate((scene) => {
+      const sample = document.createElement("canvas");
+      sample.width = 96;
+      sample.height = 54;
+      sample.getContext("2d").drawImage(scene, 0, 0, 96, 54);
+      return sample.toDataURL();
+    });
+  for (const section of ["Explore", "History", "Library"]) {
+    await page.locator("nav").getByText(section, { exact: true }).click();
+    await expect(page.locator("nav [aria-current]")).toHaveText(section);
+    await expect(water).toHaveCSS("opacity", "1");
+    await expect(motion).toHaveAttribute("aria-pressed", "true");
+    const still = await capture();
+    await page.waitForTimeout(180);
+    expect(await capture()).toEqual(still);
+    await motion.click();
+    await expect.poll(capture).not.toEqual(still);
+    const next = await capture();
+    await expect.poll(capture).not.toEqual(next);
+    await motion.click();
+  }
 });

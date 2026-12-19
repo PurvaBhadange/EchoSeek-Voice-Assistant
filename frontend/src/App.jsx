@@ -179,24 +179,7 @@ export default function App() {
               file={selectedFile}
               clearFile={() => setSelectedFile(null)}
             />
-            <div className="underwater" aria-hidden="true">
-              <div className="scenery shallows" />
-              <div className="scenery roots" />
-              <div className="scenery pondbed" />
-              <div className="motes">
-                {Array.from({ length: 28 }, (_, i) => (
-                  <i
-                    key={i}
-                    style={{
-                      left: ((i * 37) % 100) + "%",
-                      top: ((i * 61) % 100) + "%",
-                      animationDelay: -i * 2.7 + "s",
-                      animationDuration: 12 + (i % 9) + "s",
-                    }}
-                  />
-                ))}
-              </div>
-            </div>
+            <canvas className="underwater" aria-hidden="true" />
             <section
               className="level deep"
               id="Explore"

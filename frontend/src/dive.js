@@ -1,3 +1,4 @@
+import { createDive } from "./underwater";
 import { useEffect, useState } from "react";
 
 export function navigate(name) {
@@ -11,42 +12,51 @@ export function navigate(name) {
   });
 }
 
-// Anchor each scene to the last viewport before its section. Long answers,
-// open entries and uploads can grow without stretching the transition.
+// Interpolate scroll distance with a monotone cubic. The speed on either
+// side of a section boundary is the same, even when long results change
+// the distance between the anchors.
+export function depthAt(stops, y) {
+  const end = stops.length - 1;
+  if (y <= stops[0]) return 0;
+  if (y >= stops[end]) return end;
+  const i = stops.findIndex((s) => s > y) - 1;
+  const span = stops[i + 1] - stops[i];
+  const t = (y - stops[i]) / span;
+  const start = i === 0 ? 1 : (2 * span) / (stops[i + 1] - stops[i - 1]);
+  const finish = i + 1 === end ? 1 : (2 * span) / (stops[i + 2] - stops[i]);
+  return (
+    i + t + (start - 1) * t * (1 - t) ** 2 - (finish - 1) * t * t * (1 - t)
+  );
+}
+
 export function useDive(ready) {
   const [current, setCurrent] = useState("Ask");
   useEffect(() => {
     if (!ready) return;
     const header = document.querySelector("header");
     const levels = [...document.querySelectorAll(".level")];
-    const layers = [...document.querySelectorAll(".scenery")];
+    const scene = createDive(document.querySelector(".underwater"));
     const root = document.documentElement;
     let frame;
     function draw() {
       frame = null;
       const top = header.offsetHeight;
-      const height = Math.max(innerHeight - top, 1);
-      const offsets = levels.map(
-        (level) => level.getBoundingClientRect().top - top,
+      const y = window.scrollY;
+      const stops = levels.map(
+        (level) => level.getBoundingClientRect().top + y - top,
       );
-      let active = 0;
-      let progress = 0;
+      const last = stops.length - 1;
+      // Keep the camera moving to the foot of a long document list.
+      stops[last] = Math.max(stops[last], root.scrollHeight - innerHeight);
+      const depth = depthAt(stops, y);
       root.style.setProperty("--header", top + "px");
-      layers.forEach((layer, i) => {
-        const distance = offsets[i + 1] / height;
-        const t = Math.min(1, Math.max(0, 1 - distance));
-        progress += t;
-        if (distance <= 0.5) active = i + 1;
-        // Reveal the next depth from below, with a soft overlap as it rises.
-        layer.style.setProperty("--reveal", t * 100 + "%");
-        layer.style.opacity = Math.min(t * 4, 1);
-        layer.style.setProperty(
-          "--drift",
-          Math.max(-1, Math.min(distance, 1)) * (distance > 0 ? 40 : 5) + "%",
-        );
-      });
-      header.style.setProperty("--depth", progress / layers.length);
-      setCurrent(levels[active].id);
+      header.style.setProperty("--depth", depth / last);
+      scene?.seek(depth);
+      const active = levels.findLastIndex(
+        (level) =>
+          level.getBoundingClientRect().top <= top + (innerHeight - top) * 0.5,
+      );
+      setCurrent(levels[Math.max(0, active)].id);
     }
     function schedule() {
       if (!frame) frame = requestAnimationFrame(draw);
@@ -59,6 +69,7 @@ export function useDive(ready) {
     return () => {
       cancelAnimationFrame(frame);
       sizes.disconnect();
+      scene?.destroy();
       window.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", schedule);
       root.style.removeProperty("--header");
