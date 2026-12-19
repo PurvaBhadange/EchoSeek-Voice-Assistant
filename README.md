@@ -22,6 +22,8 @@ Open [localhost:5173](http://localhost:5173). The API listens on port 8000. The 
 
 Use **Add document** to upload a file or paste your notes. Choose **Ask this document** once it is indexed. The file name above the input shows which document EchoSeek will search. Remove the selection with the × button to include the shared collection and all your uploads again. To revisit a document, choose **Library** and then **Search this file**.
 
+On **Ask**, tap the water to scatter the koi or start dictation and speak. EchoSeek and Sarvam modes use a local volume detector on the existing recording stream, so loud background sounds can also trigger ripples. Browser dictation uses the browser’s speech events or first transcript. The pond never requests microphone access on its own. The pause button freezes the scene, and reduced motion starts it paused.
+
 For a first search without uploading a document, choose a question from **Try the sample library**. Use **Listen** to hear the result with a browser voice. Expand **Sources** to inspect the retrieved text and follow a source link when available.
 
 Try “Where is Goa located in India?” and “गोवा भारत के किस तट पर स्थित है?” Both should retrieve the geography of Goa in the language of the question. Try “What is the population of Tokyo?” to check the insufficient-evidence response on the demo collection.

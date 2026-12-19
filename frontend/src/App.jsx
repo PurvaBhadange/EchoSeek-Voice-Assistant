@@ -9,12 +9,13 @@ import {
   Square,
   FileText,
   BookOpen,
+  ArrowUpRight,
+  MessageSquare,
   ShieldCheck,
   ArrowUp,
   History,
   Library,
   X,
-  ArrowUpRight,
   RefreshCw,
   AudioLines,
 } from "lucide-react";
@@ -23,6 +24,8 @@ import { BrowserSpeech, canRecord, useVoice } from "./voice";
 import DatasetIngestion from "./DatasetIngestion";
 import QueryHistory from "./QueryHistory";
 import VectorExplorer from "./VectorExplorer";
+import Pond from "./Pond";
+import "./pond.css";
 import { Result } from "./Results";
 
 const tabs = [
@@ -44,7 +47,6 @@ const samples = [
   "What is RAG?",
   "चंद्रयान-3 कब उतरा था?",
 ];
-const topics = ["Geography", "Artificial intelligence", "Space science"];
 
 export default function App() {
   const [health, setHealth] = useState(null);
@@ -284,6 +286,8 @@ function Console({ health, opts, file, clearFile }) {
   const [examples, setExamples] = useState(health.demo ? samples : []);
   const controller = useRef();
   const resultRef = useRef();
+  const pond = useRef();
+  const mic = useRef();
   useEffect(() => {
     if (!health.demo)
       api("datasets")
@@ -361,6 +365,7 @@ function Console({ health, opts, file, clearFile }) {
       }
     },
     onAudio: (a) => ask("", a),
+    onSpeech: () => pond.current?.splash(mic.current),
     onError: setError,
   });
   const listening = voice.state === "recording";
@@ -375,189 +380,160 @@ function Console({ health, opts, file, clearFile }) {
   const micLabel = listening ? "Stop recording" : "Start recording";
   return (
     <section className="console">
-      <div className="hero">
-        <div className="studio">
-          <div className="eyebrow">
-            <AudioLines /> Voice-powered search
-          </div>
-          <h1>
-            Ask your {file ? "file" : "documents"}.<br />
-            <em>
-              {window.speechSynthesis
-                ? "Hear the answer."
-                : "Find the passage."}
-            </em>
-          </h1>
-          <p className="intro">
-            {file
-              ? "Speak or type a question to search only the selected document."
-              : "Can’t remember which page? Ask by voice or text. EchoSeek searches your PDFs and notes and shows you the passage and its source."}
-          </p>
-          {file && (
-            <div className="scope">
-              <FileText />
-              <strong>{file.title}</strong>
-              <button
-                disabled={recording || busy}
-                onClick={() => {
-                  setResult(null);
-                  setError("");
-                  clearFile();
-                }}
-                aria-label="Search the whole library"
-                title="Search the whole library"
-              >
-                <X />
-              </button>
-            </div>
-          )}
-          <form
-            className="question"
-            onSubmit={(e) => {
-              e.preventDefault();
-              ask(query, null, dictation);
-            }}
+      <Pond ref={pond} />
+      <div className="studio">
+        <h1>
+          Ask your <em>{file ? "file." : "documents."}</em>
+        </h1>
+        <p className="intro">
+          {file
+            ? "Search this document by voice or text."
+            : "Speak a question and hear the matching passage from your files."}
+        </p>
+        <div className="voice-zone">
+          <button
+            ref={mic}
+            id="record"
+            type="button"
+            className={listening ? "record live" : "record"}
+            aria-label={micLabel}
+            title={micLabel}
+            disabled={micDisabled}
+            onClick={toggleRecording}
           >
-            <button
-              id="record"
-              type="button"
-              className={listening ? "record live" : "record"}
-              aria-label={micLabel}
-              title={micLabel}
-              disabled={micDisabled}
-              onClick={toggleRecording}
-            >
-              {listening ? <Square fill="currentColor" /> : <Mic />}
-            </button>
-            <input
-              aria-label="Question"
-              disabled={busy || recording}
-              value={query}
-              onChange={(e) => {
-                setQuery(e.target.value);
-                setError("");
-                if (!e.target.value.trim()) setDictation(null);
-                setResult(null);
-              }}
-              maxLength={1000}
-              placeholder={
-                listening
-                  ? "Listening…"
-                  : provider
-                    ? "Tap the mic or type a question…"
-                    : "Type your question…"
-              }
-            />
-            {busy ? (
-              <button
-                type="button"
-                onClick={() => controller.current?.abort()}
-                aria-label="Cancel request"
-              >
-                <X />
-              </button>
-            ) : (
-              <button
-                aria-label="Ask"
-                className="primary"
-                disabled={recording || query.trim().length < 2}
-              >
-                <ArrowUp />
-              </button>
-            )}
-          </form>
-          <div className="preferences">
-            <label>
-              <AudioLines />
-              <select
-                aria-label="Speech provider"
-                disabled={recording || busy || !provider}
-                value={provider}
-                onChange={(e) => {
-                  setError("");
-                  setProvider(e.target.value);
-                }}
-              >
-                {!provider && <option value="">Keyboard only</option>}
-                {whisper && <option value="whisper">EchoSeek dictation</option>}
-                {BrowserSpeech && (
-                  <option value="browser">Browser dictation</option>
-                )}
-                {health.sarvam_model && canRecord && (
-                  <option value="sarvam">Sarvam AI</option>
-                )}
-              </select>
-              <ChevronDown />
-            </label>{" "}
-            <label>
-              <Globe2 />
-              <select
-                aria-label="Language"
-                disabled={recording || busy || !provider}
-                value={language}
-                onChange={(e) => setLanguage(e.target.value)}
-              >
-                {Object.entries(langs).map(([v, l]) => (
-                  <option value={v} key={v}>
-                    {l}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown />
-            </label>
-          </div>
-          <div className="caption" aria-live="polite">
-            {listening
-              ? "Listening · " +
-                voice.seconds +
-                "s / 30s" +
-                (provider === "whisper"
-                  ? " · Stop to send audio to EchoSeek"
-                  : "")
-              : voice.state === "transcribing"
-                ? "Transcribing on EchoSeek…"
-                : recording
-                  ? "Preparing audio…"
-                  : !provider
-                    ? "Microphone unavailable. You can still type."
-                    : dictation
-                      ? "Review the transcript, then send your question."
-                      : provider === "sarvam"
-                        ? "Stop to send audio to Sarvam AI · 30s max"
-                        : ""}
-          </div>
-          {recording && (
-            <button className="secondary" onClick={voice.cancel}>
-              {voice.state === "transcribing"
-                ? "Cancel transcription"
-                : "Cancel recording"}
-            </button>
-          )}
+            {listening ? <Square fill="currentColor" /> : <Mic />}
+          </button>
         </div>
-        <label
-          className={
-            "illustration" +
-            (listening ? " listening" : "") +
-            (micDisabled ? " unavailable" : "")
-          }
-          htmlFor="record"
-          aria-hidden="true"
-          title={micDisabled ? undefined : micLabel}
+        <div className="caption" aria-live="polite">
+          {listening
+            ? "Listening · " +
+              voice.seconds +
+              "s / 30s" +
+              (provider === "whisper"
+                ? " · Stop to send audio to EchoSeek"
+                : "")
+            : voice.state === "transcribing"
+              ? "Transcribing on EchoSeek…"
+              : recording
+                ? "Preparing audio…"
+                : !provider
+                  ? "Microphone unavailable. You can still type."
+                  : dictation
+                    ? "Review the transcript, then send your question."
+                    : provider === "sarvam"
+                      ? "Stop to send audio to Sarvam AI · 30s max"
+                      : "Tap the mic to speak"}
+        </div>
+        {recording && (
+          <button className="secondary" onClick={voice.cancel}>
+            {voice.state === "transcribing"
+              ? "Cancel transcription"
+              : "Cancel recording"}
+          </button>
+        )}
+        {file && (
+          <div className="scope">
+            <FileText />
+            <strong>{file.title}</strong>
+            <button
+              disabled={recording || busy}
+              onClick={() => {
+                setResult(null);
+                setError("");
+                clearFile();
+              }}
+              aria-label="Search the whole library"
+              title="Search the whole library"
+            >
+              <X />
+            </button>
+          </div>
+        )}
+        <form
+          className="question"
+          onSubmit={(e) => {
+            e.preventDefault();
+            ask(query, null, dictation);
+          }}
         >
-          <img
-            src="/spoken-library.webp"
-            width="1402"
-            height="1122"
-            alt=""
-            fetchpriority="high"
+          <MessageSquare aria-hidden="true" />
+          <input
+            aria-label="Question"
+            disabled={busy || recording}
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setError("");
+              if (!e.target.value.trim()) setDictation(null);
+              setResult(null);
+            }}
+            maxLength={1000}
+            placeholder={
+              listening
+                ? "Listening…"
+                : provider
+                  ? "Or type your question…"
+                  : "Type your question…"
+            }
           />
-          {listening && (
-            <span>
-              <AudioLines />
-              Recording
-            </span>
+          {busy ? (
+            <button
+              type="button"
+              onClick={() => controller.current?.abort()}
+              aria-label="Cancel request"
+            >
+              <X />
+            </button>
+          ) : (
+            <button
+              aria-label="Ask"
+              className="primary"
+              disabled={recording || query.trim().length < 2}
+            >
+              <ArrowUp />
+            </button>
           )}
-        </label>
+        </form>
+        <div className="preferences">
+          <label>
+            <AudioLines />
+            <select
+              aria-label="Speech provider"
+              disabled={recording || busy || !provider}
+              value={provider}
+              onChange={(e) => {
+                setError("");
+                setProvider(e.target.value);
+              }}
+            >
+              {!provider && <option value="">Keyboard only</option>}
+              {whisper && <option value="whisper">EchoSeek dictation</option>}
+              {BrowserSpeech && (
+                <option value="browser">Browser dictation</option>
+              )}
+              {health.sarvam_model && canRecord && (
+                <option value="sarvam">Sarvam AI</option>
+              )}
+            </select>
+            <ChevronDown />
+          </label>{" "}
+          <label>
+            <Globe2 />
+            <select
+              aria-label="Language"
+              disabled={recording || busy || !provider}
+              value={language}
+              onChange={(e) => setLanguage(e.target.value)}
+            >
+              {Object.entries(langs).map(([v, l]) => (
+                <option value={v} key={v}>
+                  {l}
+                </option>
+              ))}
+            </select>
+            <ChevronDown />
+          </label>
+        </div>
       </div>
       {busy && (
         <p role="status">
@@ -572,14 +548,7 @@ function Console({ health, opts, file, clearFile }) {
       )}
       {!result && !busy && !file && examples.length > 0 && (
         <section className="examples">
-          <div className="row">
-            <h2>{health.demo ? "Try the sample library" : "Try a question"}</h2>
-            <small>
-              <BookOpen />
-              {health.passages} shared passages{" "}
-              {health.demo && " · English & Hindi"}
-            </small>
-          </div>
+          <h2>{health.demo ? "Try the sample library" : "Try asking"}</h2>
           <div className="suggestions">
             {examples.map((q, i) => (
               <button
@@ -588,22 +557,18 @@ function Console({ health, opts, file, clearFile }) {
                 disabled={recording}
                 onClick={() => ask(q)}
               >
-                {health.demo && (
-                  <span
-                    aria-hidden="true"
-                    className={"example-art example-" + i}
-                  />
-                )}
-                <span>
-                  {health.demo && <small>{topics[i]}</small>}
-                  <span lang={health.demo && i === 2 ? "hi" : undefined}>
-                    {q}
-                  </span>
+                <span lang={health.demo && i === 2 ? "hi" : undefined}>
+                  {q}
                 </span>
                 <ArrowUpRight />
               </button>
             ))}
           </div>
+          <small>
+            <BookOpen />
+            {health.passages} shared passages{" "}
+            {health.demo && " · English & Hindi"}
+          </small>
         </section>
       )}
       <p className="fine">

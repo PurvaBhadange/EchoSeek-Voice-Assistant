@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { monitorSpeech } from "./speechMeter";
 import { api } from "./apiConfig";
 export const BrowserSpeech =
   window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -72,6 +73,7 @@ export function useVoice({
   onAudio,
   onError,
   onNetworkError,
+  onSpeech,
 }) {
   const active = useRef(null);
   const [state, setState] = useState("idle");
@@ -79,6 +81,8 @@ export function useVoice({
   function release(s) {
     clearInterval(s.timer);
     clearTimeout(s.timeout);
+    s.stopMeter?.();
+    s.stopMeter = null;
     s.stream?.getTracks().forEach((t) => t.stop());
   }
   function cancel() {
@@ -96,6 +100,8 @@ export function useVoice({
     const s = active.current;
     if (!s) return;
     clearInterval(s.timer);
+    s.stopMeter?.();
+    s.stopMeter = null;
     setState("finishing");
     s.timeout = setTimeout(() => {
       if (active.current === s) {
@@ -131,11 +137,20 @@ export function useVoice({
         r.lang = language;
         r.interimResults = true;
         r.continuous = true;
+        // Native recognition owns its input stream. Avoid a second permission
+        // request and use the first transcript when speech events are absent.
+        r.onspeechstart = () => {
+          if (active.current === s && !s.timeout) {
+            s.heardSpeech = true;
+            onSpeech();
+          }
+        };
         r.onresult = (e) => {
           if (active.current !== s) return;
           s.text = Array.from(e.results, (part) => part[0].transcript.trim())
             .join(" ")
             .trim();
+          if (s.text && !s.heardSpeech) r.onspeechstart();
           onText(s.text, "browser");
         };
         r.onerror = (e) => {
@@ -202,6 +217,7 @@ export function useVoice({
           }
         };
         r.start();
+        s.stopMeter = monitorSpeech(s.stream, onSpeech);
       }
       if (active.current !== s) return;
       setState("recording");

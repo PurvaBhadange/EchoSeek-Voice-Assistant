@@ -1,0 +1,536 @@
+/* The pond is a single viewport-sized surface. Keep the areas between
+   controls interactive, including the space around the search form. */
+body:has(.pond) {
+  background: #032736;
+  --pearl: #fff5dd;
+  --sun: #ffe0a6;
+}
+.console::before,
+.pond {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+}
+.console::before {
+  content: "";
+  pointer-events: none;
+  background:
+    linear-gradient(#021d3560, transparent 29%, transparent 73%, #02182f5e),
+    radial-gradient(ellipse 39% 56% at center, #00192673, transparent),
+    url(/pond.webp) center / 100% 100% no-repeat;
+}
+.pond {
+  /* Leave the lilies in the foreground as the fish reach the banks. */
+  mask-image: radial-gradient(
+    ellipse 53% 55% at center,
+    black 82%,
+    transparent 100%
+  );
+  cursor: crosshair;
+}
+.pond[aria-disabled="true"] {
+  cursor: default;
+}
+.pond:focus-visible {
+  outline-offset: -5px;
+}
+body:has(.pond) header {
+  z-index: 2;
+  position: relative;
+  background: #031e2e75;
+  backdrop-filter: blur(14px);
+  border-color: #d8f7fa38;
+}
+body:has(.pond) :is(.logo, nav button, .icon) {
+  color: #f7fcfa;
+}
+body:has(.pond) .logo img {
+  filter: brightness(0) invert(94%) sepia(31%) saturate(541%) hue-rotate(321deg);
+}
+body:has(.pond) nav button:is([aria-current], :hover) {
+  color: var(--sun);
+}
+body:has(.pond) nav button[aria-current]:after {
+  background: var(--sun);
+  box-shadow: 0 -3px 12px #ffda9855;
+}
+body:has(.pond) .add {
+  background: var(--pearl);
+  color: #103d40;
+}
+body:has(.pond) .add:hover {
+  background: var(--sun);
+}
+body:has(.pond) .icon,
+.motion {
+  background: #0b354a78;
+  border: 1px solid #d4f6ff59;
+  color: white;
+}
+body:has(.pond) .icon:hover,
+.motion:hover:not(:disabled) {
+  background: #234b59;
+  color: var(--sun);
+}
+.motion {
+  position: fixed;
+  bottom: 20px;
+  right: 22px;
+  z-index: 3;
+  border-radius: 50%;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  backdrop-filter: blur(15px);
+}
+.motion svg {
+  width: 16px;
+  height: 16px;
+}
+body main:has(.console) {
+  padding: 0 0 20px;
+  max-width: 930px;
+}
+.studio,
+.examples,
+.fine,
+.console > div,
+.console > [role="status"],
+.console > [role="alert"] {
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+}
+.console
+  :is(
+    button,
+    .question,
+    .preferences,
+    .scope,
+    .card,
+    [role="alert"],
+    input,
+    select,
+    summary,
+    a
+  ) {
+  pointer-events: auto;
+}
+.studio,
+.examples,
+.fine {
+  text-align: center;
+  color: white;
+  text-shadow: 0 2px 9px #001b26db;
+}
+.studio {
+  padding-top: clamp(48px, 8vh, 98px);
+}
+.studio h1 {
+  font-size: clamp(4.5rem, 7.2vw, 7.3rem);
+  line-height: 1.05;
+  color: #fffdf4;
+  text-shadow:
+    0 2px 10px #001e28,
+    0 1px 2px #001e28;
+  letter-spacing: -0.023em;
+}
+.studio h1 em {
+  color: var(--sun);
+}
+.intro {
+  text-shadow:
+    0 1px 3px #001522,
+    0 1px 9px #001522;
+  margin: 16px auto 0;
+  color: #ebf6f6;
+  font-size: clamp(0.94rem, 1.15vw, 1.1rem);
+}
+.voice-zone {
+  display: grid;
+  place-items: center;
+  position: relative;
+  margin: clamp(55px, 8.1vh, 102px) auto 0;
+  width: clamp(90px, 11.8vh, 122px);
+  aspect-ratio: 1;
+}
+.voice-zone:before,
+.voice-zone:after {
+  content: "";
+  position: absolute;
+  inset: -13%;
+  border: 1px solid #edffff80;
+  border-radius: 50%;
+  box-shadow:
+    inset 1px 1px 4px #ddffff47,
+    0 2px 4px #cfffff3d;
+}
+.voice-zone:after {
+  inset: -29%;
+  opacity: 0.55;
+}
+.pond[data-rippling] ~ .studio .voice-zone:after {
+  box-shadow:
+    0 0 28px #ddffff88,
+    inset 0 0 12px #fff9d880;
+}
+.voice-zone .record {
+  z-index: 1;
+  position: relative;
+  border-radius: 50%;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  border: 2px solid #fff7df;
+  background: radial-gradient(
+    circle at 36% 21%,
+    #fff9df,
+    #ffdb98 52%,
+    #d58c41 95%
+  );
+  color: #103944;
+  box-shadow:
+    inset 0 -5px 10px #bf742560,
+    inset 0 5px 9px white,
+    0 0 35px #ffc46e87,
+    0 8px 20px #0424358c;
+}
+.voice-zone .record:hover:not(:disabled) {
+  background: radial-gradient(circle at 42% 32%, white, #ffe7ad 55%, #e2a358);
+  color: #134452;
+  box-shadow: 0 0 42px #ffe0a3a3;
+  transform: scale(1.04);
+}
+.voice-zone .record.live {
+  background: #c45137;
+  color: #fff;
+}
+.voice-zone .record svg {
+  width: 42%;
+  height: 42%;
+  stroke-width: 1.7;
+}
+.caption {
+  margin: clamp(39px, 5.5vh, 52px) auto 0;
+  color: #fffae9;
+  font-size: 0.96rem;
+  font-weight: 550;
+}
+.studio > .secondary {
+  margin-top: 9px;
+}
+.scope {
+  display: flex;
+  align-items: center;
+  margin: 14px auto 0;
+  padding: 4px 8px 4px 14px;
+  max-width: 500px;
+  border-radius: 16px;
+  background: #082c3fdb;
+}
+.scope strong {
+  flex: 1;
+}
+.scope button {
+  padding: 6px;
+}
+.question {
+  background: #062c3fbd;
+  border: 1px solid #d3f4fa70;
+  margin: clamp(20px, 3.2vh, 36px) auto 0;
+  width: min(100%, 640px);
+  padding: 9px 10px 9px 22px;
+  gap: 14px;
+  border-radius: 40px;
+  box-shadow:
+    0 10px 26px #0012204a,
+    inset 0 1px 1px #dbffff23;
+  backdrop-filter: blur(16px);
+}
+.question:focus-within {
+  border-color: var(--sun);
+  box-shadow: 0 0 0 3px #ffeba124;
+}
+.question > svg {
+  color: #bcd7d8;
+}
+.question input {
+  outline: none;
+  background: none;
+  border: 0;
+  flex: 1;
+  padding: 0;
+  font-size: 1.02rem;
+}
+.question input::placeholder {
+  color: #d2e1e4;
+}
+.question button {
+  width: 45px;
+  height: 45px;
+  border-radius: 50%;
+  padding: 0;
+  flex: none;
+}
+.question button svg {
+  width: 23px;
+  height: 23px;
+}
+.question .primary {
+  background: var(--sun);
+  color: #052e39;
+}
+.question .primary:hover:not(:disabled) {
+  background: var(--pearl);
+  color: #0c3547;
+}
+.question .primary:disabled {
+  opacity: 1;
+  background: #e2f2f228;
+  color: #e6f3f6;
+}
+.preferences {
+  width: fit-content;
+  max-width: 100%;
+  justify-content: center;
+  margin: 11px auto 0;
+  gap: 0;
+}
+.preferences label {
+  display: flex;
+  align-items: center;
+  flex-direction: row;
+  position: relative;
+  min-width: 0;
+  padding-inline: 18px;
+  color: #ecf6f8;
+}
+.preferences label + label:before {
+  content: "";
+  position: absolute;
+  left: 0;
+  width: 1px;
+  height: 14px;
+  background: #dcffff7d;
+}
+.preferences svg {
+  position: absolute;
+  width: 17px;
+  color: var(--sun);
+  pointer-events: none;
+}
+.preferences svg:last-child {
+  width: 14px;
+  right: 18px;
+  color: #c9dde0;
+}
+.preferences select {
+  appearance: none;
+  field-sizing: content;
+  background: none;
+  border: none;
+  font-weight: 550;
+  padding: 10px 21px 10px 25px;
+  font-size: 0.85rem;
+  text-shadow: 0 1px 8px #02202f;
+}
+.preferences option {
+  color: #173e49;
+  background: #fff;
+}
+.examples {
+  margin: clamp(28px, 5vh, 64px) auto 0;
+}
+.examples h2 {
+  font:
+    650 0.7rem/1.4 "Manrope Variable",
+    sans-serif;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #ecf4ee;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 15px;
+}
+.examples h2:before,
+.examples h2:after {
+  content: "";
+  height: 1px;
+  width: 46px;
+  background: linear-gradient(90deg, transparent, #efffffa1);
+}
+.examples h2:after {
+  transform: rotate(180deg);
+}
+.suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin: 16px auto;
+}
+.suggestions button {
+  background: #062b3dc4;
+  backdrop-filter: blur(14px);
+  border-color: #daf8ff4f;
+  border-radius: 24px;
+  font-size: 0.86rem;
+  font-weight: 550;
+  color: white;
+  padding: 11px 17px;
+  gap: 12px;
+}
+.suggestions button:hover:not(:disabled) {
+  background: #1c5360db;
+  color: var(--pearl);
+  border-color: var(--sun);
+  transform: translateY(-2px);
+}
+.suggestions button svg {
+  width: 16px;
+  color: var(--sun);
+}
+.examples small,
+.fine {
+  color: #c5dce0;
+  justify-content: center;
+  gap: 7px;
+  font-size: 0.78rem;
+}
+.examples small svg,
+.fine svg {
+  width: 15px;
+}
+.fine {
+  margin: 36px auto 0;
+  max-width: 680px;
+  padding-inline: 40px;
+  font-size: 0.73rem;
+}
+.console article {
+  margin-top: 18px;
+}
+@media (max-aspect-ratio: 1/1) {
+  .pond {
+    mask-image: radial-gradient(
+      ellipse 56% 56% at center,
+      black 83%,
+      transparent 100%
+    );
+  }
+  .console::before {
+    background:
+      linear-gradient(#021d3575, #021d354f 28%, transparent 45%, #02182f84 85%),
+      url(/pond-tall.webp) center / 100% 100% no-repeat;
+  }
+}
+@media (max-height: 820px) {
+  .studio {
+    padding-top: 5.5vh;
+  }
+  .studio h1 {
+    font-size: min(7.5vw, 10.4vh);
+  }
+  .intro {
+    margin-top: 12px;
+  }
+  .voice-zone {
+    margin-top: 6.7vh;
+  }
+  .caption {
+    margin-top: 37px;
+  }
+  .question {
+    margin-top: 21px;
+  }
+  .examples {
+    margin-top: 3vh;
+  }
+  .suggestions {
+    margin-block: 12px;
+  }
+}
+@media (max-width: 735px) {
+  .studio {
+    padding-top: clamp(43px, 8vh, 80px);
+  }
+  .studio h1 {
+    font-size: clamp(2.55rem, 12vw, 4.5rem);
+  }
+  .intro {
+    font-size: 0.9rem;
+    max-width: 290px;
+    margin-top: 12px;
+  }
+  .voice-zone {
+    width: 82px;
+    margin-top: clamp(46px, 7vh, 68px);
+  }
+  .caption {
+    font-size: 0.88rem;
+    margin-top: 35px;
+  }
+  .question {
+    margin-top: 20px;
+    padding: 7px 8px 7px 16px;
+    gap: 10px;
+  }
+  .question button {
+    width: 40px;
+    height: 40px;
+  }
+  .preferences label {
+    padding-inline: 10px;
+  }
+  .preferences svg:last-child {
+    right: 10px;
+  }
+  .preferences select {
+    font-size: 0.78rem;
+    padding-inline: 22px 17px;
+  }
+  .examples {
+    margin-top: 26px;
+  }
+  .suggestions {
+    margin: 14px auto;
+    gap: 7px;
+  }
+  .suggestions button {
+    padding: 9px 12px;
+    font-size: 0.78rem;
+    gap: 7px;
+  }
+  .motion {
+    right: 11px;
+    bottom: 12px;
+    width: 36px;
+    height: 36px;
+  }
+  .fine {
+    padding-inline: 26px;
+    align-items: flex-start;
+  }
+}
+@media (max-width: 385px) {
+  .examples h2 {
+    gap: 8px;
+    font-size: 0.65rem;
+  }
+  .examples h2:before,
+  .examples h2:after {
+    width: 26px;
+  }
+  .preferences svg:first-child {
+    display: none;
+  }
+  .preferences select {
+    padding-left: 0;
+  }
+  .studio {
+    padding-top: 42px;
+  }
+}

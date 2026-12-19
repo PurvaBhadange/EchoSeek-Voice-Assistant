@@ -20,6 +20,10 @@ test("dictation accumulates earlier results and stops before review", async ({
   await page.goto("/");
   await page.getByLabel("Speech provider").selectOption("browser");
   await page.getByLabel("Start recording").click();
+  await page.evaluate(() => window.mic.onspeechstart());
+  await expect(page.getByLabel("Make a splash in the pond")).toHaveAttribute(
+    "data-rippling",
+  );
   await page.evaluate(() => {
     window.mic.onresult({
       resultIndex: 0,
