@@ -75,8 +75,8 @@ export default function DatasetIngestion() {
       <h2>Library</h2>
       {data && (
         <p>
-          {data.corpus.join(" · ")} · {data.base_chunks} shared chunks ·{" "}
-          {data.total_chunks} total
+          {data.base_chunks} shared passages from {data.corpus.length} sources ·{" "}
+          {data.total_chunks - data.base_chunks} uploaded passages
         </p>
       )}
       <form onSubmit={upload} className="card stack">

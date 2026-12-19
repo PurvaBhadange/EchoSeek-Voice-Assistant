@@ -1,28 +1,33 @@
 import React, { useState, useEffect, useRef } from "react";
 import {
   Mic,
-  Square,
+  Compass,
+  Globe2,
+  ChevronDown,
+  Settings,
+  Orbit as OrbitIcon,
+  MapPin,
+  Sparkles,
   ArrowUp,
-  Search,
   History,
   Library,
-  SlidersHorizontal,
   X,
   ArrowUpRight,
   RefreshCw,
   AudioLines,
-  Headphones,
+  BrainCircuit,
 } from "lucide-react";
 import { api } from "./apiConfig";
 import { BrowserSpeech, canRecord, useVoice } from "./voice";
 import DatasetIngestion from "./DatasetIngestion";
 import QueryHistory from "./QueryHistory";
 import VectorExplorer from "./VectorExplorer";
+import Orb from "./Orb";
 import { Result } from "./Results";
 
 const tabs = [
   ["Ask", Mic],
-  ["Explore", Search],
+  ["Explore", Compass],
   ["History", History],
   ["Library", Library],
 ];
@@ -35,11 +40,11 @@ const langs = {
   "bn-IN": "বাংলা",
 };
 const samples = [
+  "Where is Goa located?",
   "What is RAG?",
-  "Where is Goa located in India?",
-  "गोवा भारत के किस तट पर स्थित है?",
-  "Sarvam AI किस लिए प्रसिद्ध है?",
+  "चंद्रयान-3 कब उतरा था?",
 ];
+const icons = [MapPin, BrainCircuit, OrbitIcon];
 
 export default function App() {
   const [health, setHealth] = useState(null);
@@ -91,9 +96,7 @@ export default function App() {
       <header>
         <div className="wrap top">
           <div className="logo">
-            <span>
-              <AudioLines size={24} />
-            </span>
+            <img src="/mark.svg" width="42" height="42" alt="" />
             EchoSeek
           </div>
           <nav>
@@ -118,7 +121,7 @@ export default function App() {
               disabled={!opts || locked}
               onClick={() => dialog.current.showModal()}
             >
-              <SlidersHorizontal />
+              <Settings />
             </button>
           </div>
         </div>
@@ -257,13 +260,11 @@ function Console({ health, opts }) {
   const [result, setResult] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [examples, setExamples] = useState(
-    health.corpus?.includes("Demo") ? samples : [],
-  );
+  const [examples, setExamples] = useState(health.demo ? samples : []);
   const controller = useRef();
   const resultRef = useRef();
   useEffect(() => {
-    if (!health.corpus?.includes("Demo"))
+    if (!health.demo)
       api("datasets")
         .then((d) => setExamples(d.examples.slice(0, 4)))
         .catch((e) => setError(e.message));
@@ -344,55 +345,20 @@ function Console({ health, opts }) {
   return (
     <section className="console">
       <div className="intro">
-        <div className="eyebrow">
-          <Headphones /> Voice console
-        </div>
         <h1>
-          Ask <span>your library.</span>
+          Ask your <em>library.</em>
         </h1>
         <p>
-          {health.corpus?.join(" · ")} collection ·{" "}
+          {health.demo ? "English & Hindi" : "Your collection"} <span>·</span>{" "}
+          {health.passages} shared passages <span>·</span>{" "}
           {opts.use_gemini ? "Gemini summaries" : "Direct excerpts"}
         </p>
       </div>
-      <div className="card studio">
-        <div className="row">
-          <select
-            aria-label="Speech provider"
-            disabled={recording || busy || !provider}
-            value={provider}
-            onChange={(e) => {
-              setError("");
-              setProvider(e.target.value);
-            }}
-          >
-            {!provider && <option value="">Keyboard only</option>}
-            {whisper && <option value="whisper">EchoSeek dictation</option>}
-            {BrowserSpeech && (
-              <option value="browser">Browser dictation</option>
-            )}
-            {health.sarvam_model && canRecord && (
-              <option value="sarvam">Sarvam AI</option>
-            )}
-          </select>
-          <select
-            aria-label="Language"
-            disabled={recording || busy || !provider}
-            value={language}
-            onChange={(e) => setLanguage(e.target.value)}
-          >
-            {Object.entries(langs).map(([v, l]) => (
-              <option value={v} key={v}>
-                {l}
-              </option>
-            ))}
-          </select>
-        </div>
+      <div className="studio">
         <div className={"sound " + (listening ? "active" : "")}>
           <Wave />
-          <button
-            aria-label={listening ? "Stop recording" : "Start recording"}
-            className="orb"
+          <Orb
+            active={listening}
             disabled={busy || !provider || (recording && !listening)}
             onClick={
               listening
@@ -402,14 +368,17 @@ function Console({ health, opts }) {
                     voice.start();
                   }
             }
-          >
-            {listening ? <Square /> : <Mic />}
-          </button>
+          />
           <Wave />
         </div>
         <div aria-live="polite" className="caption">
           {listening
-            ? "Listening · " + voice.seconds + "s"
+            ? "Listening · " +
+              voice.seconds +
+              "s / 30s" +
+              (provider === "whisper"
+                ? " · Stop to send audio to EchoSeek"
+                : "")
             : voice.state === "transcribing"
               ? "Transcribing on EchoSeek…"
               : recording
@@ -417,7 +386,9 @@ function Console({ health, opts }) {
                 : !provider
                   ? "Speech unavailable in this browser"
                   : provider === "whisper"
-                    ? "Record up to 30s. Stop to send audio to EchoSeek, then review the text."
+                    ? dictation
+                      ? "Review the transcript, then send your question"
+                      : "Tap the mic to speak"
                     : provider === "sarvam"
                       ? "Stop to send audio to Sarvam AI · 30s max"
                       : "Tap to dictate, then review your question"}
@@ -436,6 +407,7 @@ function Console({ health, opts }) {
             ask(query, null, dictation);
           }}
         >
+          <Sparkles aria-hidden="true" />
           <input
             aria-label="Question"
             disabled={busy || recording}
@@ -447,7 +419,7 @@ function Console({ health, opts }) {
               setResult(null);
             }}
             maxLength={1000}
-            placeholder="Type a question…"
+            placeholder="Type your question…"
           />
           {busy ? (
             <button
@@ -467,6 +439,46 @@ function Console({ health, opts }) {
             </button>
           )}
         </form>
+        <div className="preferences">
+          <label>
+            <AudioLines />
+            <select
+              aria-label="Speech provider"
+              disabled={recording || busy || !provider}
+              value={provider}
+              onChange={(e) => {
+                setError("");
+                setProvider(e.target.value);
+              }}
+            >
+              {!provider && <option value="">Keyboard only</option>}
+              {whisper && <option value="whisper">EchoSeek dictation</option>}
+              {BrowserSpeech && (
+                <option value="browser">Browser dictation</option>
+              )}
+              {health.sarvam_model && canRecord && (
+                <option value="sarvam">Sarvam AI</option>
+              )}
+            </select>
+            <ChevronDown />
+          </label>{" "}
+          <label>
+            <Globe2 />
+            <select
+              aria-label="Language"
+              disabled={recording || busy || !provider}
+              value={language}
+              onChange={(e) => setLanguage(e.target.value)}
+            >
+              {Object.entries(langs).map(([v, l]) => (
+                <option value={v} key={v}>
+                  {l}
+                </option>
+              ))}
+            </select>
+            <ChevronDown />
+          </label>
+        </div>
       </div>
       {busy && <p role="status">Searching your library…</p>}
       {error && <p role="alert">{error}</p>}
@@ -475,40 +487,58 @@ function Console({ health, opts }) {
           <Result item={result} />
         </div>
       )}
-      {!result && !busy && (
-        <div className="suggestions">
-          {examples.map((q, i) => (
-            <button key={i} disabled={recording} onClick={() => ask(q)}>
-              {q}
-              <ArrowUpRight />
-            </button>
-          ))}
+      {!result && !busy && examples.length > 0 && (
+        <div className="examples">
+          <div className="divider">Try asking</div>
+          <div className="suggestions">
+            {examples.map((q, i) => {
+              const Icon = icons[i] || Sparkles;
+              return (
+                <button key={i} disabled={recording} onClick={() => ask(q)}>
+                  <Icon />
+                  {q}
+                  <ArrowUpRight />
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
       <p className="fine">
-        Your last 50 questions and results are saved to this browser’s workspace
-        on the server. Clear them in History. Browser dictation may use your
-        browser’s speech service. EchoSeek dictation runs Whisper on this server
-        and does not save recordings.
+        {provider === "whisper"
+          ? "Up to 30 seconds of audio goes to EchoSeek for transcription when recording ends. Audio is not saved."
+          : provider === "browser"
+            ? "Browser dictation may send audio to your browser’s speech service."
+            : provider === "sarvam"
+              ? "Stopping sends the recording to Sarvam for transcription."
+              : ""}{" "}
+        The last 50 questions and results stay in this workspace until cleared
+        in History.
       </p>
     </section>
   );
 }
 function Wave() {
   return (
-    <div className="wave" aria-hidden>
-      {Array.from({ length: 42 }, (_, i) => (
-        <i
-          key={i}
-          style={{
-            height:
-              6 +
-              Math.abs(Math.sin(i * 7.3) * Math.sin(i * 0.29)) * i * 1.5 +
-              "px",
-            animationDelay: -i * 0.075 + "s",
-          }}
-        />
-      ))}
+    <div className="wave" aria-hidden="true">
+      {Array.from({ length: 58 }, (_, i) => {
+        const profile =
+          Math.sin(i * 0.063) ** 2 * 0.44 + Math.sin(i * 0.158) ** 4 * 0.6;
+        return (
+          <i
+            key={i}
+            style={{
+              height:
+                2 +
+                (0.08 + Math.abs(Math.sin(i * 7.31)) ** 2) *
+                  profile *
+                  (10 + i * 1.55) +
+                "%",
+              animationDelay: -i * 0.075 + "s",
+            }}
+          />
+        );
+      })}
     </div>
   );
 }

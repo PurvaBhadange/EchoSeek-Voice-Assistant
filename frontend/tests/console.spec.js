@@ -194,3 +194,23 @@ test("microphone denial has separate guidance", async ({ page }) => {
   );
   await expect(page.getByLabel("Speech provider")).toHaveValue("browser");
 });
+
+test("compact voice console works without motion and cites the Hindi source", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto("/");
+  await expect(page.getByText(/90 shared passages/)).toBeVisible();
+  await expect(page.getByLabel("Start recording")).toBeEnabled();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(320);
+  await page.getByRole("button", { name: "चंद्रयान-3 कब उतरा था?" }).click();
+  await expect(page.locator(".answer")).toContainText("23 अगस्त 2023");
+  await page.getByText("Sources (1)").click();
+  await expect(page.getByRole("link", { name: "Open source" })).toHaveAttribute(
+    "href",
+    "https://science.nasa.gov/mission/chandrayaan-3/",
+  );
+});
