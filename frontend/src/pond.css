@@ -5,7 +5,8 @@ body:has(.pond) {
   --pearl: #fff5dd;
   --sun: #ffe0a6;
 }
-.console::before,
+.console::after,
+.water-layer,
 .pond {
   position: fixed;
   inset: 0;
@@ -13,22 +14,19 @@ body:has(.pond) {
   width: 100%;
   height: 100%;
 }
-.console::before {
+.water-layer {
+  pointer-events: none;
+}
+.console::after {
   content: "";
   pointer-events: none;
   background:
     linear-gradient(#021d3560, transparent 29%, transparent 73%, #02182f5e),
-    radial-gradient(ellipse 39% 56% at center, #00192673, transparent),
-    url(/pond.webp) center / 100% 100% no-repeat;
+    radial-gradient(ellipse 39% 56% at center, #00192673, transparent);
 }
 .pond {
-  /* Leave the lilies in the foreground as the fish reach the banks. */
-  mask-image: radial-gradient(
-    ellipse 53% 55% at center,
-    black 82%,
-    transparent 100%
-  );
-  cursor: crosshair;
+  touch-action: pan-y pinch-zoom;
+  cursor: pointer;
 }
 .pond[aria-disabled="true"] {
   cursor: default;
@@ -155,26 +153,6 @@ body main:has(.console) {
   margin: clamp(55px, 8.1vh, 102px) auto 0;
   width: clamp(90px, 11.8vh, 122px);
   aspect-ratio: 1;
-}
-.voice-zone:before,
-.voice-zone:after {
-  content: "";
-  position: absolute;
-  inset: -13%;
-  border: 1px solid #edffff80;
-  border-radius: 50%;
-  box-shadow:
-    inset 1px 1px 4px #ddffff47,
-    0 2px 4px #cfffff3d;
-}
-.voice-zone:after {
-  inset: -29%;
-  opacity: 0.55;
-}
-.pond[data-rippling] ~ .studio .voice-zone:after {
-  box-shadow:
-    0 0 28px #ddffff88,
-    inset 0 0 12px #fff9d880;
 }
 .voice-zone .record {
   z-index: 1;
@@ -414,17 +392,13 @@ body main:has(.console) {
   margin-top: 18px;
 }
 @media (max-aspect-ratio: 1/1) {
-  .pond {
-    mask-image: radial-gradient(
-      ellipse 56% 56% at center,
-      black 83%,
-      transparent 100%
+  .console::after {
+    background: linear-gradient(
+      #021d3575,
+      #021d354f 28%,
+      transparent 45%,
+      #02182f84 85%
     );
-  }
-  .console::before {
-    background:
-      linear-gradient(#021d3575, #021d354f 28%, transparent 45%, #02182f84 85%),
-      url(/pond-tall.webp) center / 100% 100% no-repeat;
   }
 }
 @media (max-height: 820px) {

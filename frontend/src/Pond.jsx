@@ -11,6 +11,34 @@ import { createPond } from "./pondScene.js";
 const Pond = forwardRef(function Pond(_, ref) {
   const surface = useRef(null);
   const scene = useRef(null);
+  const layer = useRef(null);
+  const lastPoint = useRef(null);
+  const touch = useRef(null);
+  // Touch events continue during a vertical pan after pointercancel. Let
+  // the browser scroll, but keep the wake following the same fingertip.
+  function drag(event) {
+    const point = event.touches[0];
+    const prev = touch.current;
+    if (point && prev?.identifier === point.identifier)
+      scene.current?.trail(
+        prev.clientX,
+        prev.clientY,
+        point.clientX,
+        point.clientY,
+      );
+    touch.current = point;
+  }
+  function move(event) {
+    if (event.pointerType === "touch") return;
+    const { pointerId, clientX: x, clientY: y } = event;
+    const prev = lastPoint.current;
+    if (prev?.pointerId === pointerId)
+      scene.current?.trail(prev.x, prev.y, x, y);
+    lastPoint.current = { pointerId, x, y };
+  }
+  function leave() {
+    lastPoint.current = null;
+  }
   const [paused, setPaused] = useState(
     () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
   );
@@ -18,7 +46,7 @@ const Pond = forwardRef(function Pond(_, ref) {
     const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
     const change = () => setPaused(preference.matches);
     preference.addEventListener("change", change);
-    const pond = createPond(surface.current);
+    const pond = createPond(surface.current, layer.current);
     scene.current = pond;
     return () => {
       pond?.destroy();
@@ -55,7 +83,23 @@ const Pond = forwardRef(function Pond(_, ref) {
         aria-label="Make a splash in the pond"
         aria-disabled={paused}
         tabIndex={paused ? -1 : 0}
-        onClick={(e) => scene.current?.impact(e.clientX, e.clientY)}
+        onTouchStart={drag}
+        onTouchMove={drag}
+        onTouchEnd={drag}
+        onTouchCancel={drag}
+        onPointerEnter={move}
+        onPointerMove={move}
+        onPointerLeave={leave}
+        onPointerCancel={leave}
+        onPointerDown={(e) => {
+          if (e.button !== 0) return;
+          move(e);
+          scene.current?.impact(e.clientX, e.clientY);
+        }}
+        onClick={(e) => {
+          if (e.detail === 0)
+            scene.current?.impact(innerWidth / 2, innerHeight / 2);
+        }}
         onKeyDown={(e) => {
           if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();
@@ -64,6 +108,7 @@ const Pond = forwardRef(function Pond(_, ref) {
           }
         }}
       />
+      <canvas className="water-layer" ref={layer} hidden aria-hidden="true" />
       <button
         type="button"
         className="motion"

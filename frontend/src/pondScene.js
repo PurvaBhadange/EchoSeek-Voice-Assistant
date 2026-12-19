@@ -1,6 +1,7 @@
+import { createRenderer } from "./refraction.js";
 import { drawKoi } from "./koi.js";
+import { createWater, createRefraction } from "./water.js";
 
-const TAU = Math.PI * 2;
 const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
 // Each koi has a quiet stretch of water it returns to after a disturbance.
 // Positions, length relative to the school, bearing, colour pattern.
@@ -101,60 +102,10 @@ export function swim(fish, w, h, time, dt) {
   }
 }
 
-function ripple(c, impact, age) {
-  const { x, y, power, size } = impact;
-  c.save();
-  c.translate(x, y);
-  // Each wave has a dark trough and a narrow crest that catches the light.
-  for (let i = 0; i < 5; i++) {
-    const t = age - i * 0.125;
-    if (t <= 0 || t > 2.1) continue;
-    const r = size * (1 - Math.exp(-t * 1.35));
-    c.globalAlpha = (1 - t / 2.1) ** 2 * power * (1 - i * 0.095);
-    const light = c.createLinearGradient(-r, -r, r, r);
-    light.addColorStop(0, "#fff8ca");
-    light.addColorStop(0.28, "#c7f8ff55");
-    light.addColorStop(0.57, "#b4faffbb");
-    light.addColorStop(0.78, "#fffbe9");
-    light.addColorStop(1, "#84d9e177");
-    c.beginPath();
-    for (let j = 0; j <= 108; j++) {
-      const a = (TAU * j) / 108;
-      const edge =
-        r *
-        (1 +
-          0.009 * Math.sin(a * 7 + t * 4) +
-          0.004 * Math.sin(a * 13 - t * 5));
-      c.lineTo(Math.cos(a) * edge, Math.sin(a) * edge * 0.96);
-    }
-    c.closePath();
-    c.strokeStyle = "#001a3966";
-    c.lineWidth = 8 - t * 3;
-    c.stroke();
-    c.strokeStyle = light;
-    c.lineWidth = 2.3 - t * 0.8;
-    c.stroke();
-    c.scale(0.987, 0.987);
-  }
-  if (age < 0.8) {
-    // Ballistic droplets around the point of entry.
-    c.globalAlpha = 1 - age / 0.8;
-    for (let j = 0; j < 32; j++) {
-      const a = j * 2.4;
-      const distance = size * (0.06 + age * (0.24 + 0.12 * Math.sin(j * 9)));
-      const px = Math.cos(a) * distance;
-      const py = Math.sin(a) * distance - size * 0.35 * age * (0.8 - age);
-      c.fillStyle = j % 3 ? "#baf2ffae" : "#fffbe4";
-      c.beginPath();
-      c.arc(px, py, 1 + (j % 4) * 0.67, 0, TAU);
-      c.fill();
-    }
-  }
-  c.restore();
-}
-
-export function createPond(canvas) {
-  const c = canvas.getContext("2d");
+export function createPond(canvas, layer) {
+  let renderer = createRenderer(layer),
+    slowFrames = 0;
+  const c = canvas.getContext("2d", { willReadFrequently: !renderer });
   if (!c) return null;
   let w,
     h,
@@ -163,7 +114,12 @@ export function createPond(canvas) {
     last = 0,
     time = 0,
     paused = false;
-  const impacts = [];
+  let water, refract, backdrop, shore;
+  const image = new Image();
+  image.onload = () => {
+    backdrop = image;
+    draw();
+  };
   function draw() {
     c.clearRect(0, 0, w, h);
     for (const f of fish) {
@@ -174,32 +130,75 @@ export function createPond(canvas) {
       drawKoi(c, f);
     }
     c.globalAlpha = 1;
-    for (let i = impacts.length - 1; i >= 0; i--) {
-      const age = time - impacts[i].at;
-      if (age >= 2.65) impacts.splice(i, 1);
-      else ripple(c, impacts[i], age);
-    }
-    if (!impacts.length && canvas.hasAttribute("data-rippling"))
-      canvas.removeAttribute("data-rippling");
+    c.globalCompositeOperation = "destination-out";
+    c.save();
+    c.scale(w, h);
+    c.fillStyle = shore;
+    c.fillRect(0, 0, 1, 1);
+    c.restore();
+    c.globalCompositeOperation = "destination-over";
+    if (backdrop) c.drawImage(backdrop, 0, 0, w, h);
+    c.globalCompositeOperation = "source-over";
+    const rendered =
+      water.active && backdrop && renderer?.render(canvas, water);
+    if (layer.hidden === !!rendered) layer.hidden = !rendered;
+    if (water.active && !rendered) refract();
+    if (!water.active) canvas.removeAttribute("data-rippling");
   }
-  function resize() {
-    w = canvas.clientWidth;
-    h = canvas.clientHeight;
-    const scale = Math.min(devicePixelRatio, 2, 2200 / Math.max(w, h));
+  function setResolution() {
+    const scale = Math.min(
+      devicePixelRatio,
+      2,
+      2000 / Math.max(w, h),
+      Math.sqrt((renderer ? 1800000 : 900000) / (w * h)),
+    );
     canvas.width = Math.round(w * scale);
     canvas.height = Math.round(h * scale);
     c.setTransform(scale, 0, 0, scale, 0, 0);
+
+    renderer?.resize(canvas, water, w, h);
+    refract = createRefraction(c, water, scale);
+  }
+  function resize() {
+    w = Math.max(1, canvas.clientWidth);
+    h = Math.max(1, canvas.clientHeight);
     fish = school(w, h);
-    impacts.length = 0;
+    water = createWater(w, h);
+    setResolution();
+    const src = w > h ? "/pond.webp" : "/pond-tall.webp";
+    if (image.getAttribute("src") !== src) image.src = src;
+    c.save();
+    c.scale(w, h);
+    shore = c.createRadialGradient(
+      0.5,
+      0.5,
+      0.445,
+      0.5,
+      0.5,
+      w > h ? 0.54 : 0.56,
+    );
+    shore.addColorStop(0, "transparent");
+    shore.addColorStop(1, "black");
+    c.restore();
     draw();
   }
   function loop(now) {
     frame = requestAnimationFrame(loop);
-    if (now - last < 1000 / 36) return;
+    const interval = now - last;
+    if (interval < (water.active ? 15 : 30)) return;
+    // Some browsers provide software WebGL. Switch to the smaller CPU
+    // surface on sustained frame drops without resetting the fish or waves.
+    slowFrames = !layer.hidden && interval > 50 ? slowFrames + 1 : 0;
+    if (renderer && slowFrames >= 5) {
+      renderer.destroy();
+      renderer = null;
+      setResolution();
+    }
     const dt = Math.min((now - last) / 1000, 0.05);
     time += dt;
     last = now;
     swim(fish, w, h, time, dt);
+    water.advance(Math.min(interval / 1000, 0.1));
     draw();
   }
   function play() {
@@ -216,26 +215,26 @@ export function createPond(canvas) {
   return {
     impact(x, y, power = 1) {
       if (paused) return;
-      if (impacts.length >= 5) impacts.shift();
-      impacts.push({
-        x,
-        y,
-        at: time,
-        power,
-        size: Math.min(w, h) * 0.43 * power,
-      });
+      water.disturb(x, y, power);
       canvas.setAttribute("data-rippling", "");
       scatter(fish, x, y, power);
+    },
+    trail(x0, y0, x, y) {
+      if (paused) return;
+      water.trail(x0, y0, x, y);
+      if (water.active) canvas.setAttribute("data-rippling", "");
     },
     pause(value) {
       paused = value;
       if (value) {
-        impacts.length = 0;
+        water.clear();
         draw();
       }
       play();
     },
     destroy() {
+      image.onload = null;
+      renderer?.destroy();
       observer.disconnect();
       cancelAnimationFrame(frame);
       document.removeEventListener("visibilitychange", play);
