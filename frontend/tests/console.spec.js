@@ -354,11 +354,25 @@ test("each depth keeps swimming at rest and the motion control freezes the water
       sample.width = 96;
       sample.height = 54;
       sample.getContext("2d").drawImage(scene, 0, 0, 96, 54);
-      return sample.toDataURL();
+      // Keep assertion output compact on a failed frame comparison.
+      const pixels = sample.getContext("2d").getImageData(0, 0, 96, 54).data;
+      return pixels.reduce(
+        (sum, value) => Math.imul(sum ^ value, 16777619),
+        2166136261,
+      );
     });
-  for (const section of ["Explore", "History", "Library"]) {
+  for (const [index, section] of ["Explore", "History", "Library"].entries()) {
     await page.locator("nav").getByText(section, { exact: true }).click();
     await expect(page.locator("nav [aria-current]")).toHaveText(section);
+    // Navigation updates before the next camera frame. The Library anchor
+    // follows the end of the document on short viewports.
+    if (section === "Library")
+      await page.evaluate(() =>
+        window.scrollTo(0, document.documentElement.scrollHeight),
+      );
+    await expect
+      .poll(() => water.evaluate((c) => Number(c.dataset.depth)))
+      .toBeCloseTo(index + 1, 2);
     await expect(water).toHaveCSS("opacity", "1");
     await expect(motion).toHaveAttribute("aria-pressed", "true");
     const still = await capture();
