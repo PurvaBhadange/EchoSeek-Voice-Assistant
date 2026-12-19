@@ -8,7 +8,7 @@ import React, {
 import { Pause, Play } from "lucide-react";
 import { createPond } from "./pondScene.js";
 
-const Pond = forwardRef(function Pond(_, ref) {
+const Pond = forwardRef(function Pond({ active }, ref) {
   const surface = useRef(null);
   const scene = useRef(null);
   const layer = useRef(null);
@@ -55,8 +55,8 @@ const Pond = forwardRef(function Pond(_, ref) {
     };
   }, []);
   useEffect(() => {
-    scene.current?.pause(paused);
-  }, [paused]);
+    scene.current?.pause(paused || !active);
+  }, [paused, active]);
   useImperativeHandle(
     ref,
     () => ({
@@ -81,8 +81,8 @@ const Pond = forwardRef(function Pond(_, ref) {
         ref={surface}
         role="button"
         aria-label="Make a splash in the pond"
-        aria-disabled={paused}
-        tabIndex={paused ? -1 : 0}
+        aria-disabled={paused || !active}
+        tabIndex={paused || !active ? -1 : 0}
         onTouchStart={drag}
         onTouchMove={drag}
         onTouchEnd={drag}
@@ -112,6 +112,7 @@ const Pond = forwardRef(function Pond(_, ref) {
       <button
         type="button"
         className="motion"
+        aria-pressed={paused}
         aria-label={label}
         title={label}
         onClick={() => setPaused(!paused)}

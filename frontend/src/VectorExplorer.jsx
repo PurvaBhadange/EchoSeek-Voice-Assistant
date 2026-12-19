@@ -1,8 +1,10 @@
 import React, { useState } from "react";
+import { Compass, Search, ArrowRight } from "lucide-react";
 import { api } from "./apiConfig";
 import { Source } from "./Results";
-export default function VectorExplorer({ options }) {
-  const [result, setResult] = useState(null);
+export default function VectorExplorer({ options, revision }) {
+  const [response, setResult] = useState(null);
+  const result = response?.revision === revision ? response : null;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   async function search(e) {
@@ -12,16 +14,17 @@ export default function VectorExplorer({ options }) {
     setResult(null);
     const form = new FormData(e.currentTarget);
     try {
-      setResult(
-        await api("search", {
+      setResult({
+        revision,
+        ...(await api("search", {
           method: "POST",
           body: {
             query: form.get("q"),
             top_k: +form.get("k"),
             score_threshold: +form.get("min"),
           },
-        }),
-      );
+        })),
+      });
     } catch (e) {
       setError(e.message);
     } finally {
@@ -29,17 +32,37 @@ export default function VectorExplorer({ options }) {
     }
   }
   return (
-    <section className="stack">
-      <h2>Explore passages</h2>
+    <div className="explorer stack">
+      <div className="zone">
+        <Compass /> Sunlit shallows
+      </div>
+      <h2 id="explore-title">
+        Explore <em>passages.</em>
+      </h2>
       <p>
-        Search across your uploads and the shared library. Compare the original
-        passages and see how closely each matches your search.
+        Find related passages across your files and the shared library. Compare
+        them by similarity.
       </p>
-      <form className="stack card" onSubmit={search}>
-        <label>
-          Search phrase
-          <input required minLength="2" maxLength="1000" name="q" />
-        </label>
+      <form className="stack finder" onSubmit={search}>
+        <div className="question">
+          <Search />
+          <input
+            required
+            minLength="2"
+            maxLength="1000"
+            name="q"
+            aria-label="Search phrase"
+            placeholder="Search a topic or phrase…"
+          />
+          <button
+            aria-label="Search"
+            type="submit"
+            className="primary"
+            disabled={busy}
+          >
+            <ArrowRight />
+          </button>
+        </div>
         <div className="row">
           <label>
             Passages
@@ -65,21 +88,20 @@ export default function VectorExplorer({ options }) {
             />
           </label>
         </div>
-        <button className="primary" disabled={busy}>
-          {busy ? "Searching…" : "Search"}
-        </button>
       </form>
+      {busy && <p role="status">Searching…</p>}
       {error && <p role="alert">{error}</p>}
       {result && (
-        <div className="card">
+        <div className="card" aria-live="polite">
           <h3>
-            {result.total_hits} matches for “{result.query}”
+            {result.total_hits} {result.total_hits === 1 ? "match" : "matches"}{" "}
+            for “{result.query}”
           </h3>
           {result.hits.map((h) => (
             <Source key={h.chunk_id} hit={h} />
           ))}
         </div>
       )}
-    </section>
+    </div>
   );
 }

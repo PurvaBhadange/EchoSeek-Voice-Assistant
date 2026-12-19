@@ -26,6 +26,8 @@ import QueryHistory from "./QueryHistory";
 import VectorExplorer from "./VectorExplorer";
 import Pond from "./Pond";
 import "./pond.css";
+import "./dive.css";
+import { navigate, useDive } from "./dive";
 import { Result } from "./Results";
 
 const tabs = [
@@ -51,16 +53,14 @@ const samples = [
 export default function App() {
   const [health, setHealth] = useState(null);
   const [error, setError] = useState("");
-  const [tab, setTab] = useState("Ask");
+
   const [selectedFile, setSelectedFile] = useState(null);
-  function navigate(next, file = null) {
-    setSelectedFile(file);
-    setTab(next);
-    window.scrollTo(0, 0);
-  }
+  const [revision, setRevision] = useState(0);
+  const [historyVersion, setHistoryVersion] = useState(0);
   const [locked, setLocked] = useState(false);
   const [key, setKey] = useState("");
   const [opts, setOpts] = useState(null);
+  const tab = useDive(Boolean(health && opts && !locked));
   const dialog = useRef();
   function connect() {
     setHealth(null);
@@ -111,9 +111,9 @@ export default function App() {
             {tabs.map(([title, Icon]) => (
               <button
                 key={title}
-                aria-current={tab === title ? "page" : undefined}
+                aria-current={tab === title ? "location" : undefined}
                 onClick={() => {
-                  if (title !== tab) navigate(title);
+                  navigate(title);
                 }}
               >
                 <Icon />
@@ -124,10 +124,11 @@ export default function App() {
           <div className="actions">
             <button
               className="primary add"
+              aria-label="Add document"
               disabled={!health || locked}
               onClick={() => navigate("Library")}
             >
-              <Plus /> Add document
+              <Plus /> <span>Add document</span>
             </button>
             <button
               aria-label="Settings"
@@ -170,19 +171,69 @@ export default function App() {
         )}
         {health && opts && !locked && (
           <>
-            {tab === "Ask" && (
-              <Console
-                health={health}
-                opts={opts}
-                file={selectedFile}
-                clearFile={() => setSelectedFile(null)}
+            <Console
+              health={health}
+              opts={opts}
+              active={tab === "Ask"}
+              onAnswer={() => setHistoryVersion((v) => v + 1)}
+              file={selectedFile}
+              clearFile={() => setSelectedFile(null)}
+            />
+            <div className="underwater" aria-hidden="true">
+              <div className="scenery shallows" />
+              <div className="scenery roots" />
+              <div className="scenery pondbed" />
+              <div className="motes">
+                {Array.from({ length: 28 }, (_, i) => (
+                  <i
+                    key={i}
+                    style={{
+                      left: ((i * 37) % 100) + "%",
+                      top: ((i * 61) % 100) + "%",
+                      animationDelay: -i * 2.7 + "s",
+                      animationDuration: 12 + (i % 9) + "s",
+                    }}
+                  />
+                ))}
+              </div>
+            </div>
+            <section
+              className="level deep"
+              id="Explore"
+              tabIndex={-1}
+              aria-labelledby="explore-title"
+            >
+              <VectorExplorer options={opts} revision={revision} />
+              <DiveLink to="History">View past questions</DiveLink>
+            </section>
+            <section
+              className="level deep"
+              id="History"
+              tabIndex={-1}
+              aria-labelledby="history-title"
+            >
+              <QueryHistory version={historyVersion} />
+              <DiveLink to="Library">Manage documents</DiveLink>
+            </section>
+            <section
+              className="level deep"
+              id="Library"
+              tabIndex={-1}
+              aria-labelledby="library-title"
+            >
+              <DatasetIngestion
+                onAsk={(doc) => {
+                  setSelectedFile(doc);
+                  navigate("Ask");
+                }}
+                onChange={(removed) => {
+                  if (removed && removed === selectedFile?.id)
+                    setSelectedFile(null);
+                  setRevision((v) => v + 1);
+                }}
               />
-            )}
-            {tab === "Explore" && <VectorExplorer options={opts} />}
-            {tab === "History" && <QueryHistory />}
-            {tab === "Library" && (
-              <DatasetIngestion onAsk={(doc) => navigate("Ask", doc)} />
-            )}
+              <DiveLink to="Ask">Back to the surface</DiveLink>
+            </section>
             <dialog ref={dialog} aria-labelledby="settings-title">
               <div className="stack">
                 <div className="row">
@@ -266,7 +317,17 @@ export default function App() {
   );
 }
 
-function Console({ health, opts, file, clearFile }) {
+function DiveLink({ to, children }) {
+  const Icon = to === "Ask" ? ArrowUp : ChevronDown;
+  return (
+    <button className="dive-link" onClick={() => navigate(to)}>
+      {children}
+      <Icon />
+    </button>
+  );
+}
+
+function Console({ health, opts, file, clearFile, active, onAnswer }) {
   const whisper = Boolean(canRecord && health.whisper_model);
   const [provider, setProvider] = useState(
     whisper
@@ -298,7 +359,8 @@ function Console({ health, opts, file, clearFile }) {
     };
   }, [health]);
   useEffect(() => {
-    if (result) resultRef.current?.scrollIntoView({ block: "nearest" });
+    if (result && active)
+      resultRef.current?.scrollIntoView({ block: "nearest" });
   }, [result]);
   async function ask(text, audio, speech = null) {
     if (busy) return;
@@ -333,6 +395,7 @@ function Console({ health, opts, file, clearFile }) {
         signal: c.signal,
       });
       if (audio) setQuery(data.transcript);
+      onAnswer();
       setResult({ ...data, whisperMs: speech?.whisperMs });
       setDictation(null);
     } catch (e) {
@@ -368,6 +431,14 @@ function Console({ health, opts, file, clearFile }) {
     onSpeech: () => pond.current?.splash(mic.current),
     onError: setError,
   });
+  useEffect(() => {
+    if (!active) voice.cancel();
+  }, [active]);
+  useEffect(() => {
+    controller.current?.abort();
+    setResult(null);
+    setError("");
+  }, [file?.id]);
   const listening = voice.state === "recording";
   const recording = voice.state !== "idle";
   const toggleRecording = listening
@@ -376,13 +447,18 @@ function Console({ health, opts, file, clearFile }) {
         setResult(null);
         voice.start();
       };
-  const micDisabled = busy || !provider || (recording && !listening);
+  const micDisabled = !active || busy || !provider || (recording && !listening);
   const micLabel = listening ? "Stop recording" : "Start recording";
   return (
-    <section className="console">
-      <Pond ref={pond} />
+    <section
+      className="console level"
+      id="Ask"
+      tabIndex={-1}
+      aria-labelledby="ask-title"
+    >
+      <Pond ref={pond} active={active} />
       <div className="studio">
-        <h1>
+        <h1 id="ask-title">
           Ask your <em>{file ? "file." : "documents."}</em>
         </h1>
         <p className="intro">
@@ -584,6 +660,7 @@ function Console({ health, opts, file, clearFile }) {
           Review or clear your last 50 questions in History.
         </span>
       </p>
+      <DiveLink to="Explore">Dive into Explore</DiveLink>
     </section>
   );
 }

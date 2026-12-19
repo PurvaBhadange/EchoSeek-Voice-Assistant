@@ -36,8 +36,9 @@ body:has(.pond) {
 }
 body:has(.pond) header {
   z-index: 2;
-  position: relative;
-  background: #031e2e75;
+  position: sticky;
+  top: 0;
+  background: #031e2e85;
   backdrop-filter: blur(14px);
   border-color: #d8f7fa38;
 }
@@ -88,8 +89,8 @@ body:has(.pond) .icon:hover,
   height: 16px;
 }
 body main:has(.console) {
-  padding: 0 0 20px;
-  max-width: 930px;
+  padding: 0;
+  max-width: 1200px;
 }
 .studio,
 .examples,

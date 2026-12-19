@@ -1,7 +1,15 @@
 import React, { useEffect, useState } from "react";
-import { UploadCloud, Trash2 } from "lucide-react";
+import {
+  UploadCloud,
+  Trash2,
+  Library,
+  FileText,
+  ArrowUpRight,
+  Plus,
+  BookOpen,
+} from "lucide-react";
 import { api } from "./apiConfig";
-export default function DatasetIngestion({ onAsk }) {
+export default function DatasetIngestion({ onAsk, onChange }) {
   const [data, setData] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -9,15 +17,22 @@ export default function DatasetIngestion({ onAsk }) {
   const [added, setAdded] = useState(null);
   const [file, setFile] = useState(null);
   const [text, setText] = useState("");
-  async function load() {
+  async function load(signal) {
     try {
-      setData(await api("datasets"));
+      setData(await api("datasets", { signal }));
     } catch (e) {
-      setError(e.message);
+      if (!signal?.aborted) setError(e.message);
     }
   }
   useEffect(() => {
-    load();
+    // Defer below-the-fold requests until the surface mounts, and cancel
+    // any discarded render before it spends the workspace request budget.
+    const controller = new AbortController();
+    const frame = requestAnimationFrame(() => load(controller.signal));
+    return () => {
+      cancelAnimationFrame(frame);
+      controller.abort();
+    };
   }, []);
   function choose(f) {
     if (!f) return;
@@ -44,6 +59,7 @@ export default function DatasetIngestion({ onAsk }) {
       const item = await api("ingest", { method: "POST", body });
       setNotice(item.title + " indexed");
       setAdded(item);
+      onChange();
       setFile(null);
       setText("");
       form.reset();
@@ -67,6 +83,7 @@ export default function DatasetIngestion({ onAsk }) {
     setAdded(null);
     try {
       await api("datasets/" + id, { method: "DELETE" });
+      onChange(id);
       await load();
     } catch (e) {
       setError(e.message);
@@ -75,104 +92,137 @@ export default function DatasetIngestion({ onAsk }) {
     }
   }
   return (
-    <section className="stack">
-      <h2>Library</h2>
-      <p>
-        Add a PDF, guide or note. Choose a file below to ask questions about
-        just that document.
-      </p>
-      {data && (
-        <p>
-          {data.base_chunks} shared passages from {data.corpus.length} sources ·{" "}
-          {data.total_chunks - data.base_chunks} uploaded passages
-        </p>
-      )}
-      <form onSubmit={upload} className="card stack">
-        <h3>Add a document</h3>
-        <label>
-          Title (optional)
-          <input maxLength="180" name="title" />
-        </label>
-        <label>
-          Source URL (optional)
-          <input type="url" name="source_url" placeholder="https://…" />
-        </label>
-        <label
-          className="drop"
-          onDragOver={(e) => e.preventDefault()}
-          onDrop={(e) => {
-            e.preventDefault();
-            choose(e.dataTransfer.files[0]);
-          }}
-        >
-          <UploadCloud /> {file?.name || "Drop a file or browse"}
-          <input
-            aria-label="Choose file"
-            type="file"
-            accept=".pdf,.docx,.txt,.md,.xlsx,.csv,.tsv,.json"
-            onChange={(e) => {
-              choose(e.target.files[0]);
-              e.target.value = "";
+    <div className="shelf stack">
+      <div className="zone">
+        <Library /> Pond floor
+      </div>
+      <h2 id="library-title">
+        Your <em>library.</em>
+      </h2>
+      <p>Add a document or choose one to search on its own.</p>
+      <div className="collection">
+        <form onSubmit={upload} className="card stack">
+          <h3>Add a document</h3>
+          <label
+            className="drop"
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => {
+              e.preventDefault();
+              choose(e.dataTransfer.files[0]);
             }}
-          />
-        </label>
-        <small>
-          PDF, DOCX, TXT, MD, XLSX, CSV, TSV or JSON · up to 4 MB and 100,000
-          characters. Use text-based files.
-        </small>
-        {file ? (
-          <button type="button" onClick={() => setFile(null)}>
-            Remove selected file
-          </button>
-        ) : (
-          <label>
-            Or paste text
-            <textarea
-              rows="4"
-              value={text}
-              maxLength="100000"
-              onChange={(e) => setText(e.target.value)}
+          >
+            <UploadCloud /> <span>{file?.name || "Drop a file or browse"}</span>
+            <input
+              aria-label="Choose file"
+              type="file"
+              accept=".pdf,.docx,.txt,.md,.xlsx,.csv,.tsv,.json"
+              onChange={(e) => {
+                choose(e.target.files[0]);
+                e.target.value = "";
+              }}
             />
           </label>
-        )}
-        <button disabled={busy || (!file && !text.trim())} className="primary">
-          {busy ? "Updating…" : "Add to library"}
-        </button>
-      </form>
-      {notice && (
-        <div className="row" role="status">
-          {notice}
-          {added && (
-            <button className="primary" onClick={() => onAsk(added)}>
-              Ask this document
+          <small>
+            PDF, DOCX, TXT, MD, XLSX, CSV, TSV or JSON · up to 4 MB and 100,000
+            characters. Use text-based files.
+          </small>
+          {file ? (
+            <button type="button" onClick={() => setFile(null)}>
+              Remove selected file
             </button>
+          ) : (
+            <label>
+              Or paste text
+              <textarea
+                rows="2"
+                placeholder="Paste a passage or note…"
+                value={text}
+                maxLength="100000"
+                onChange={(e) => setText(e.target.value)}
+              />
+            </label>
           )}
-        </div>
-      )}
-      {error && <p role="alert">{error}</p>}
-      <h3>In this browser’s workspace</h3>
-      <p>
-        Uploads remain on the server until deleted. Clearing site data loses
-        access to this workspace. Anyone using this browser profile can view it.
-      </p>
-      {data?.documents.map((d) => (
-        <div className="card row" key={d.id}>
-          <strong>
-            {d.title} · {d.chunks} chunks
-          </strong>
-          <button className="secondary" onClick={() => onAsk(d)}>
-            Search this file
-          </button>
+          <div className="row">
+            <label>
+              Title (optional)
+              <input
+                maxLength="180"
+                name="title"
+                placeholder="Document title"
+              />
+            </label>
+            <label>
+              Source URL (optional)
+              <input type="url" name="source_url" placeholder="https://…" />
+            </label>
+          </div>
           <button
-            className="icon"
-            aria-label={"Delete " + d.title}
-            disabled={busy}
-            onClick={() => remove(d.id)}
+            disabled={busy || (!file && !text.trim())}
+            className="primary"
           >
-            <Trash2 />
+            <Plus />
+            {busy ? "Updating…" : "Add to library"}
           </button>
+        </form>
+        <div className="card stack documents">
+          <h3>
+            Your documents {data && <span>({data.documents.length})</span>}
+          </h3>
+          {notice && (
+            <div className="row" role="status">
+              {notice}
+              {added && (
+                <button className="primary" onClick={() => onAsk(added)}>
+                  Ask this document
+                </button>
+              )}
+            </div>
+          )}
+          {error && <p role="alert">{error}</p>}
+          {data?.documents.length === 0 && (
+            <div className="empty">
+              <span className="medallion">
+                <FileText />
+              </span>
+              <strong>No uploads yet</strong>
+              <p>Your indexed files will appear here.</p>
+            </div>
+          )}
+          {data?.documents.map((d) => (
+            <div className="row document" key={d.id}>
+              <FileText />
+              <span>
+                <strong>{d.title}</strong>
+                <small>
+                  {d.chunks} {d.chunks === 1 ? "passage" : "passages"}
+                </small>
+              </span>
+              <button className="secondary" onClick={() => onAsk(d)}>
+                Search this file <ArrowUpRight />
+              </button>
+              <button
+                className="icon"
+                aria-label={"Delete " + d.title}
+                disabled={busy}
+                onClick={() => remove(d.id)}
+              >
+                <Trash2 />
+              </button>
+            </div>
+          ))}
+          {data && (
+            <div className="stats">
+              <BookOpen />
+              {data.base_chunks} shared passages from {data.corpus.length}{" "}
+              sources · {data.total_chunks - data.base_chunks} uploaded
+            </div>
+          )}
+          <small>
+            Uploads stay on the server until deleted. This browser profile
+            shares access. Clearing site data loses access.
+          </small>
         </div>
-      ))}
-    </section>
+      </div>
+    </div>
   );
 }

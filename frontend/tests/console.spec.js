@@ -36,15 +36,18 @@ test("dictation accumulates earlier results and stops before review", async ({
   });
   await page.getByLabel("Stop recording").click();
   expect(await page.evaluate(() => window.mic.stopped)).toBe(true);
-  await expect(page.getByLabel("Question")).toHaveValue("Where is Goa?");
+  await expect(page.getByLabel("Question", { exact: true })).toHaveValue(
+    "Where is Goa?",
+  );
   await page.locator("form button[aria-label=Ask]").click();
-  await expect(page.locator(".answer")).toContainText("Konkan");
+  await expect(page.locator("#Ask .answer")).toContainText("Konkan");
   await page.getByText(/Browser dictation · Query/).click();
   await expect(
     page.getByText("Query time excludes browser dictation."),
   ).toBeVisible();
-  await page.getByRole("button", { name: "History" }).click();
-  await expect(page.locator("article")).toContainText("Where is Goa?");
+  await page.getByRole("button", { name: "History", exact: true }).click();
+  await page.locator(".revisit").click();
+  await expect(page.locator("#History article")).toContainText("Where is Goa?");
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Clear history" }).click();
   await expect(page.getByText("No saved questions yet.")).toBeVisible();
@@ -90,7 +93,7 @@ test("mobile library, vector search, deletion and settings", async ({
   await page.getByRole("button", { name: "Settings" }).click();
   await expect(page.getByRole("dialog")).toContainText("multilingual-e5-small");
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Library" }).click();
+  await page.getByRole("button", { name: "Library", exact: true }).click();
   await page.getByLabel("Choose file").setInputFiles({
     name: "Comet.txt",
     mimeType: "text/plain",
@@ -101,15 +104,17 @@ test("mobile library, vector search, deletion and settings", async ({
   await page.getByRole("button", { name: "Add to library" }).click();
   await expect(page.getByRole("status")).toContainText("indexed");
   await page.reload();
-  await page.getByRole("button", { name: "Explore" }).click();
+  await page.getByRole("button", { name: "Explore", exact: true }).click();
   await page.getByLabel("Search phrase").fill("Comet Sapphire mission");
   await page.getByLabel("Minimum similarity", { exact: true }).fill("0");
-  await page.getByRole("button", { name: "Search" }).click();
-  await expect(page.getByText("Comet.txt", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(
+    page.locator("#Explore").getByText("Comet.txt", { exact: true }),
+  ).toBeVisible();
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(375);
-  await page.getByRole("button", { name: "Library" }).click();
+  await page.getByRole("button", { name: "Library", exact: true }).click();
   page.once("dialog", (d) => d.accept());
   await page.getByLabel("Delete Comet.txt").click();
   await expect(page.getByText(/Comet.txt/)).toHaveCount(0);
@@ -146,37 +151,51 @@ test("browser speech network failure offers server dictation without submitting"
   );
   await expect(page.getByRole("alert")).not.toContainText("permissions");
   await expect(provider).toHaveValue("whisper");
-  await expect(page.getByLabel("Question")).toHaveValue("Partial question");
+  await expect(page.getByLabel("Question", { exact: true })).toHaveValue(
+    "Partial question",
+  );
   expect(calls).toEqual([]);
   await page.getByLabel("Start recording").click();
   await expect(page.getByText(/Listening/)).toBeVisible();
   await page.waitForTimeout(3200);
   const transcription = page.waitForResponse("**/api/v1/transcribe");
   await page.getByLabel("Stop recording").click();
-  await expect(page.getByLabel("Question")).toHaveValue(/vector embeddings/i, {
-    timeout: 15000,
-  });
+  await expect(page.getByLabel("Question", { exact: true })).toHaveValue(
+    /vector embeddings/i,
+    {
+      timeout: 15000,
+    },
+  );
   expect(calls).toEqual(["/api/v1/transcribe"]);
   const { stt_ms } = await (await transcription).json();
-  await page.getByLabel("Question").fill("How do vector embeddings work?");
+  await page
+    .getByLabel("Question", { exact: true })
+    .fill("How do vector embeddings work?");
   const query = page.waitForResponse("**/api/v1/query");
   await page.locator("form button[aria-label=Ask]").click();
-  await expect(page.locator(".answer")).toContainText("Vector embeddings");
+  await expect(page.locator("#Ask .answer")).toContainText("Vector embeddings");
   const { latency } = await (await query).json();
-  const timing = page.locator("article summary").last();
+  const timing = page.locator("#Ask article summary").last();
   await expect(timing).toHaveText(
     `Whisper ${stt_ms.toFixed(1)} ms · Query ${latency.total_ms.toFixed(1)} ms`,
   );
-  await page.getByRole("button", { name: "History" }).click();
-  await expect(timing).toHaveText(
+  await page.getByRole("button", { name: "History", exact: true }).click();
+  await page.locator(".revisit").click();
+  const pastTiming = page.locator("#History article summary").last();
+  await expect(pastTiming).toHaveText(
     `Whisper · Query ${latency.total_ms.toFixed(1)} ms`,
   );
-  await timing.click();
+  await pastTiming.click();
   await expect(page.getByText(/transcription time is not saved/)).toBeVisible();
-  await page.getByRole("button", { name: "Ask", exact: true }).click();
-  await page.getByLabel("Question").fill("Where is Goa located?");
+  await page
+    .locator("nav")
+    .getByRole("button", { name: "Ask", exact: true })
+    .click();
+  await page
+    .getByLabel("Question", { exact: true })
+    .fill("Where is Goa located?");
   await page.locator("form button[aria-label=Ask]").click();
-  await expect(page.locator(".answer")).toContainText("Konkan");
+  await expect(page.locator("#Ask .answer")).toContainText("Konkan");
   await expect(timing).toHaveText(/^Query [\d.]+ ms$/);
 });
 
@@ -205,13 +224,15 @@ test("compact voice console works without motion and cites the Hindi source", as
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 320, height: 700 });
   await page.goto("/");
-  await expect(page.getByText(/90 shared passages/)).toBeVisible();
+  await expect(
+    page.locator("#Ask").getByText(/90 shared passages/),
+  ).toBeVisible();
   await expect(page.getByLabel("Start recording")).toBeEnabled();
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(320);
   await page.getByRole("button", { name: "चंद्रयान-3 कब उतरा था?" }).click();
-  await expect(page.locator(".answer")).toContainText("23 अगस्त 2023");
+  await expect(page.locator("#Ask .answer")).toContainText("23 अगस्त 2023");
   await page.getByText("Sources (1)").click();
   await expect(page.getByRole("link", { name: "Open source" })).toHaveAttribute(
     "href",
@@ -239,21 +260,77 @@ test("upload, ask one file, hear its passage and return to the whole library", a
   await expect(page.locator(".scope")).toContainText("Field notes");
   await expect(page.locator(".examples")).toHaveCount(0);
   const ask = async (question) => {
-    await page.getByLabel("Question").fill(question);
-    await page.getByLabel("Question").press("Enter");
+    await page.getByLabel("Question", { exact: true }).fill(question);
+    await page.getByLabel("Question", { exact: true }).press("Enter");
   };
   await ask("What is the tracking name of our first mission?");
-  await expect(page.locator(".answer")).toContainText("Comet Sapphire");
+  await expect(page.locator("#Ask .answer")).toContainText("Comet Sapphire");
   await expect(page.locator(".attribution")).toContainText("Field notes");
   await page.getByRole("button", { name: "Listen" }).click();
   expect(await page.evaluate(() => window.spoken)).toContain("Comet Sapphire");
   await ask("Where is Goa located?");
   await expect(page.getByText("Insufficient evidence")).toBeVisible();
   await page.getByLabel("Search the whole library").click();
-  await page.getByLabel("Question").press("Enter");
-  await expect(page.locator(".answer")).toContainText("Konkan");
+  await page.getByLabel("Question", { exact: true }).press("Enter");
+  await expect(page.locator("#Ask .answer")).toContainText("Konkan");
   await page.getByRole("button", { name: "Library", exact: true }).click();
   page.once("dialog", (d) => d.accept());
   await page.getByLabel("Delete Field notes").click();
-  await expect(page.getByText(/Field notes/)).toHaveCount(0);
+  await expect(page.locator("#Library").getByText(/Field notes/)).toHaveCount(
+    0,
+  );
+});
+
+test("scrolling carries the draft through every depth and returns to Ask", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const field = page.getByRole("textbox", { name: "Question", exact: true });
+  await field.fill("Keep my draft");
+  await expect(page.locator("main > .level")).toHaveCount(4);
+  const current = page.locator("nav [aria-current]");
+  const offset = await page
+    .locator("#Explore")
+    .evaluate(
+      (section) =>
+        section.getBoundingClientRect().top -
+        document.querySelector("header").offsetHeight,
+    );
+  await page.mouse.move(40, 320);
+  await page.mouse.wheel(0, Math.round(offset * 0.55));
+  await expect(current).toHaveText("Explore");
+  const reveal = await page
+    .locator(".shallows")
+    .evaluate((layer) => parseFloat(layer.style.getPropertyValue("--reveal")));
+  expect(reveal).toBeGreaterThan(0);
+  expect(reveal).toBeLessThan(100);
+  await page.locator("nav").getByText("History").click();
+  await expect(current).toHaveText("History");
+  await expect(page.locator("#history-title")).toBeInViewport();
+  await page.locator("#History .dive-link").click();
+  await expect(current).toHaveText("Library");
+  await expect(page.locator("#library-title")).toBeInViewport();
+  await page.getByRole("button", { name: "Back to the surface" }).click();
+  await expect(current).toHaveText("Ask");
+  await expect(field).toBeInViewport();
+  await expect(field).toHaveValue("Keep my draft");
+});
+
+test("leaving the surface cancels recording without uploading", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const sent = [];
+  page.on("request", (req) => {
+    if (req.method() === "POST") sent.push(req.url());
+  });
+  await page.goto("/");
+  await page.getByLabel("Start recording").click();
+  await expect(page.getByText(/Listening/)).toBeVisible();
+  await page.locator("nav").getByText("Explore").click();
+  await expect(page.locator("#Explore input[name=q]")).toBeInViewport();
+  await expect(page.getByLabel("Start recording")).toBeDisabled();
+  await page.locator("nav").getByText("Ask").click();
+  await expect(page.getByLabel("Start recording")).toBeEnabled();
+  expect(sent).toEqual([]);
 });
