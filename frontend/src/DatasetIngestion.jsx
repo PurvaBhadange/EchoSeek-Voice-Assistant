@@ -1,245 +1,228 @@
-import React, { useState, useEffect } from 'react';
-import { Database, UploadCloud, FileText, Plus, CheckCircle2, AlertCircle, RefreshCw, BookOpen } from 'lucide-react';
-import { getApiUrl } from './apiConfig';
-
-export default function DatasetIngestion() {
-  const [datasetsInfo, setDatasetsInfo] = useState(null);
-  const [loadingInfo, setLoadingInfo] = useState(true);
-
-  // Ingestion Form State
-  const [docTitle, setDocTitle] = useState('');
-  const [docText, setDocText] = useState('');
-  const [sourceUrl, setSourceUrl] = useState('');
-  const [selectedFile, setSelectedFile] = useState(null);
-  
-  const [ingesting, setIngesting] = useState(false);
-  const [successMsg, setSuccessMsg] = useState(null);
-  const [errorMsg, setErrorMsg] = useState(null);
-
-  const fetchDatasetInfo = async () => {
-    setLoadingInfo(true);
+import React, { useEffect, useState } from "react";
+import {
+  UploadCloud,
+  Trash2,
+  Library,
+  FileText,
+  ArrowUpRight,
+  Plus,
+  BookOpen,
+} from "lucide-react";
+import { api } from "./apiConfig";
+export default function DatasetIngestion({ onAsk, onChange }) {
+  const [data, setData] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [added, setAdded] = useState(null);
+  const [file, setFile] = useState(null);
+  const [text, setText] = useState("");
+  async function load(signal) {
     try {
-      const res = await fetch(getApiUrl('/api/v1/datasets'));
-      if (res.ok) {
-        const data = await res.json();
-        setDatasetsInfo(data);
-      }
-    } catch (err) {
-      console.error('Error fetching datasets info:', err);
-    } finally {
-      setLoadingInfo(false);
+      setData(await api("datasets", { signal }));
+    } catch (e) {
+      if (!signal?.aborted) setError(e.message);
     }
-  };
-
+  }
   useEffect(() => {
-    fetchDatasetInfo();
+    // Defer below-the-fold requests until the surface mounts, and cancel
+    // any discarded render before it spends the workspace request budget.
+    const controller = new AbortController();
+    const frame = requestAnimationFrame(() => load(controller.signal));
+    return () => {
+      cancelAnimationFrame(frame);
+      controller.abort();
+    };
   }, []);
-
-  const handleFileChange = (e) => {
-    if (e.target.files && e.target.files[0]) {
-      setSelectedFile(e.target.files[0]);
-      if (!docTitle) setDocTitle(e.target.files[0].name);
-    }
-  };
-
-  const handleIngest = async (e) => {
-    if (e) e.preventDefault();
-    if (!selectedFile && !docText.trim()) {
-      setErrorMsg('Please select a file to upload or enter text content.');
+  function choose(f) {
+    if (!f) return;
+    if (f.size > 4 * 1024 ** 2) {
+      setError("Choose a file up to 4 MB.");
       return;
     }
-
-    setIngesting(true);
-    setSuccessMsg(null);
-    setErrorMsg(null);
-
-    const formData = new FormData();
-    if (selectedFile) {
-      formData.append('file', selectedFile);
-    }
-    if (docTitle) formData.append('title', docTitle);
-    if (docText) formData.append('text', docText);
-    if (sourceUrl) formData.append('source_url', sourceUrl);
-
+    setFile(f);
+    setText("");
+    setError("");
+  }
+  async function upload(e) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const body = new FormData(form);
+    if (file) body.set("file", file);
+    else body.set("text", text);
+    if (!body.get("source_url")) body.delete("source_url");
+    setBusy(true);
+    setError("");
+    setNotice("");
+    setAdded(null);
     try {
-      const res = await fetch(getApiUrl('/api/v1/ingest'), {
-        method: 'POST',
-        body: formData
-      });
-
-      const data = await res.json();
-
-      if (res.ok && data.status === 'success') {
-        setSuccessMsg(`Ingested successfully! Added ${data.chunks_added} chunks. Total passages in index: ${data.total_index_passages}.`);
-        setDocTitle('');
-        setDocText('');
-        setSourceUrl('');
-        setSelectedFile(null);
-        fetchDatasetInfo();
-      } else {
-        throw new Error(data.detail || 'Ingestion failed');
-      }
-    } catch (err) {
-      setErrorMsg(err.message || 'Error uploading document');
+      const item = await api("ingest", { method: "POST", body });
+      setNotice(item.title + " indexed");
+      setAdded(item);
+      onChange();
+      setFile(null);
+      setText("");
+      form.reset();
+      await load();
+    } catch (e) {
+      setError(e.message);
     } finally {
-      setIngesting(false);
+      setBusy(false);
     }
-  };
-
+  }
+  async function remove(id) {
+    if (
+      !confirm(
+        "Delete this document? Previously saved answers remain in History until cleared.",
+      )
+    )
+      return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    setAdded(null);
+    try {
+      await api("datasets/" + id, { method: "DELETE" });
+      onChange(id);
+      await load();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
   return (
-    <div style={{ padding: '3rem' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '2rem' }}>
-        <div>
-          <h2 className="kinetic-section-heading">DATASETS & INGESTION</h2>
-          <p className="kinetic-subheading" style={{ marginTop: '0.5rem' }}>
-            Upload any document (.pdf, .docx, .csv, .xlsx, .json, .txt, .md) to chunk and embed into FAISS index.
-          </p>
-        </div>
-        <button onClick={fetchDatasetInfo} className="kinetic-btn kinetic-btn-outline" style={{ padding: '0.5rem 1rem' }}>
-          <RefreshCw size={16} className={loadingInfo ? 'spin-icon' : ''} /> REFRESH STATS
-        </button>
+    <div className="shelf stack">
+      <div className="zone">
+        <Library /> Pond floor
       </div>
-
-      {/* Dataset Overview Cards */}
-      {datasetsInfo && (
-        <div className="quick-actions-grid" style={{ marginBottom: '3rem' }}>
-          <div className="kinetic-card">
-            <div className="kinetic-num-bg">01</div>
-            <div className="kinetic-card-title">ACTIVE DATASET</div>
-            <div className="kinetic-card-desc">{datasetsInfo.dataset_name}</div>
-          </div>
-          <div className="kinetic-card">
-            <div className="kinetic-num-bg">02</div>
-            <div className="kinetic-card-title">INDEX TYPE</div>
-            <div className="kinetic-card-desc" style={{ color: 'var(--accent-blue)', fontWeight: 700 }}>
-              {datasetsInfo.vector_store_type} ({datasetsInfo.dimension}-D)
-            </div>
-          </div>
-          <div className="kinetic-card">
-            <div className="kinetic-num-bg">03</div>
-            <div className="kinetic-card-title">INDEXED PASSAGES</div>
-            <div className="kinetic-card-desc">{datasetsInfo.total_passages} Dense Vectors</div>
-          </div>
-        </div>
-      )}
-
-      {/* Upload Form */}
-      <div className="kinetic-card" style={{ marginBottom: '3rem' }}>
-        <h3 className="kinetic-card-title" style={{ marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <Plus size={20} color="var(--accent-blue)" /> INGEST NEW DOCUMENT
-        </h3>
-
-        {successMsg && (
-          <div style={{ backgroundColor: 'var(--accent-blue)', color: '#000', padding: '1rem', fontWeight: 700, textTransform: 'uppercase', marginBottom: '1.5rem' }}>
-            ✓ {successMsg}
-          </div>
-        )}
-        {errorMsg && (
-          <div style={{ backgroundColor: '#ff3344', color: '#fff', padding: '1rem', fontWeight: 700, textTransform: 'uppercase', marginBottom: '1.5rem' }}>
-            ⚠️ {errorMsg}
-          </div>
-        )}
-
-        <form onSubmit={handleIngest}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '2rem', marginBottom: '1.5rem' }}>
-            <div>
-              <span className="kinetic-label">DOCUMENT TITLE / IDENTIFIER:</span>
-              <input
-                type="text"
-                className="kinetic-input"
-                placeholder="e.g. Goa Tourism Guide 2026"
-                value={docTitle}
-                onChange={(e) => setDocTitle(e.target.value)}
-              />
-            </div>
-
-            <div>
-              <span className="kinetic-label">SOURCE URL (OPTIONAL):</span>
-              <input
-                type="url"
-                className="kinetic-input"
-                placeholder="https://example.org/docs/goa-guide"
-                value={sourceUrl}
-                onChange={(e) => setSourceUrl(e.target.value)}
-              />
-            </div>
-          </div>
-
-          {/* Brutalist Drag-and-Drop Surface */}
-          <div style={{ margin: '2rem 0' }}>
+      <h2 id="library-title">
+        Your <em>library.</em>
+      </h2>
+      <p>Add a document or choose one to search on its own.</p>
+      <div className="collection">
+        <form onSubmit={upload} className="card stack">
+          <h3>Add a document</h3>
+          <label
+            className="drop"
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => {
+              e.preventDefault();
+              choose(e.dataTransfer.files[0]);
+            }}
+          >
+            <UploadCloud /> <span>{file?.name || "Drop a file or browse"}</span>
             <input
+              aria-label="Choose file"
               type="file"
-              id="file-upload"
-              accept="*"
-              onChange={handleFileChange}
-              style={{ display: 'none' }}
-            />
-            <label 
-              htmlFor="file-upload" 
-              className="kinetic-card kinetic-card-hover"
-              style={{ 
-                display: 'flex', 
-                flexDirection: 'column', 
-                alignItems: 'center', 
-                justifyContent: 'center', 
-                padding: '4rem 2rem', 
-                cursor: 'pointer',
-                textAlign: 'center'
+              accept=".pdf,.docx,.txt,.md,.xlsx,.csv,.tsv,.json"
+              onChange={(e) => {
+                choose(e.target.files[0]);
+                e.target.value = "";
               }}
-            >
-              <UploadCloud size={48} color="var(--accent-blue)" style={{ marginBottom: '1rem' }} />
-              {selectedFile ? (
-                <div style={{ fontSize: '1.2rem', fontWeight: 700, textTransform: 'uppercase' }}>
-                  SELECTED FILE: <span style={{ color: 'var(--accent-blue)' }}>{selectedFile.name}</span> ({Math.round(selectedFile.size / 1024)} KB)
-                </div>
-              ) : (
-                <div style={{ fontSize: '1.2rem', fontWeight: 700, textTransform: 'uppercase' }}>
-                  DRAG & DROP ANY FILE HERE OR <span style={{ color: 'var(--accent-blue)' }}>CLICK TO BROWSE</span> (.PDF, .DOCX, .CSV, .XLSX, .JSON, .TXT)
-                </div>
-              )}
+            />
+          </label>
+          <small>
+            PDF, DOCX, TXT, MD, XLSX, CSV, TSV or JSON · up to 4 MB and 100,000
+            characters. Use text-based files.
+          </small>
+          {file ? (
+            <button type="button" onClick={() => setFile(null)}>
+              Remove selected file
+            </button>
+          ) : (
+            <label>
+              Or paste text
+              <textarea
+                rows="2"
+                placeholder="Paste a passage or note…"
+                value={text}
+                maxLength="100000"
+                onChange={(e) => setText(e.target.value)}
+              />
+            </label>
+          )}
+          <div className="row">
+            <label>
+              Title (optional)
+              <input
+                maxLength="180"
+                name="title"
+                placeholder="Document title"
+              />
+            </label>
+            <label>
+              Source URL (optional)
+              <input type="url" name="source_url" placeholder="https://…" />
             </label>
           </div>
-
-          <div style={{ margin: '2rem 0', textTransform: 'uppercase', fontWeight: 700, color: 'var(--muted-fg)', textAlign: 'center' }}>
-            — OR PASTE RAW TEXT —
-          </div>
-
-          <div style={{ marginBottom: '2rem' }}>
-            <textarea
-              className="kinetic-input"
-              style={{ minHeight: '120px', resize: 'vertical' }}
-              placeholder="Paste raw text or passage content to chunk & embed into FAISS..."
-              value={docText}
-              onChange={(e) => setDocText(e.target.value)}
-            />
-          </div>
-
-          <button type="submit" className="kinetic-btn kinetic-btn-primary" style={{ width: '100%', padding: '1.25rem' }} disabled={ingesting}>
-            {ingesting ? <RefreshCw size={20} className="spin-icon" /> : <Plus size={20} />}
-            {ingesting ? 'CHUNKING, EMBEDDING & BUILDING INDEX...' : 'INGEST & EMBED INTO FAISS INDEX'}
+          <button
+            disabled={busy || (!file && !text.trim())}
+            className="primary"
+          >
+            <Plus />
+            {busy ? "Updating…" : "Add to library"}
           </button>
         </form>
-      </div>
-
-      {/* Dataset Sample Passages Viewer */}
-      {datasetsInfo?.sample_passages && (
-        <div>
-          <h3 className="kinetic-section-heading" style={{ fontSize: '2rem', marginBottom: '1.5rem' }}>
-            INDEXED PASSAGES ({datasetsInfo.sample_passages.length})
+        <div className="card stack documents">
+          <h3>
+            Your documents {data && <span>({data.documents.length})</span>}
           </h3>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1.5rem' }}>
-            {datasetsInfo.sample_passages.map((p) => (
-              <div key={p.passage_id} className="kinetic-card">
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
-                  <span className="kinetic-label" style={{ color: 'var(--accent-blue)' }}>PASSAGE #{p.passage_id}</span>
-                  <span className="kinetic-label">{p.word_count} WORDS</span>
-                </div>
-                <p className="kinetic-card-desc">"{p.text_snippet}"</p>
-              </div>
-            ))}
-          </div>
+          {notice && (
+            <div className="row" role="status">
+              {notice}
+              {added && (
+                <button className="primary" onClick={() => onAsk(added)}>
+                  Ask this document
+                </button>
+              )}
+            </div>
+          )}
+          {error && <p role="alert">{error}</p>}
+          {data?.documents.length === 0 && (
+            <div className="empty">
+              <span className="medallion">
+                <FileText />
+              </span>
+              <strong>No uploads yet</strong>
+              <p>Your indexed files will appear here.</p>
+            </div>
+          )}
+          {data?.documents.map((d) => (
+            <div className="row document" key={d.id}>
+              <FileText />
+              <span>
+                <strong>{d.title}</strong>
+                <small>
+                  {d.chunks} {d.chunks === 1 ? "passage" : "passages"}
+                </small>
+              </span>
+              <button className="secondary" onClick={() => onAsk(d)}>
+                Search this file <ArrowUpRight />
+              </button>
+              <button
+                className="icon"
+                aria-label={"Delete " + d.title}
+                disabled={busy}
+                onClick={() => remove(d.id)}
+              >
+                <Trash2 />
+              </button>
+            </div>
+          ))}
+          {data && (
+            <div className="stats">
+              <BookOpen />
+              {data.base_chunks} shared passages from {data.corpus.length}{" "}
+              sources · {data.total_chunks - data.base_chunks} uploaded
+            </div>
+          )}
+          <small>
+            Uploads stay on the server until deleted. This browser profile
+            shares access. Clearing site data loses access.
+          </small>
         </div>
-      )}
+      </div>
     </div>
   );
 }

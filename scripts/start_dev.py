@@ -1,61 +1,70 @@
-"""
-Full-Stack Development Server Launcher & Integration Helper
-Hacker House Goa 2026 — Task 2: Voice-Enabled RAG Model
+"""Launch the local API and Vite with matching ports, or validate local inputs."""
 
-Launches:
-1. FastAPI Backend Server (http://localhost:8000)
-2. React + Vite Frontend Dev Server (http://localhost:5173)
-"""
-
-import os
-import sys
-import subprocess
-import time
 import argparse
+import os
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
 
-def launch_servers(check_only=False):
-    root_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-    backend_dir = os.path.join(root_dir, "backend")
-    frontend_dir = os.path.join(root_dir, "frontend")
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "backend"))
+from app.config import Settings
+from app.core.vector_store import read_corpus
 
-    print("=" * 75)
-    print("VOICE-ENABLED RAG MODEL — FULL-STACK DEVELOPMENT LAUNCHER")
-    print("=" * 75)
-    print(f"[*] Root Directory    : {root_dir}")
-    print(f"[*] Backend Directory : {backend_dir}")
-    print(f"[*] Frontend Directory: {frontend_dir}")
 
-    if check_only:
-        print("[+] Environment & configuration paths verified successfully!")
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true")
+    parser.add_argument("--port", type=int, default=8000)
+    args = parser.parse_args()
+    npm = shutil.which("npm")
+    if not npm or not (ROOT / "frontend/node_modules/vite").is_dir():
+        parser.error("Install Node and run npm ci in frontend")
+    docs = read_corpus(Settings().corpus)
+    if not docs:
+        parser.error("The configured corpus is empty")
+    if args.check:
+        print(f"Read {len(docs)} documents and located Vite. The model loads on first launch.")
         return
-
-    print("\n[1/2] Starting FastAPI Backend Server on http://localhost:8000...")
-    backend_cmd = [sys.executable, "-m", "uvicorn", "app.main:app", "--reload", "--port", "8000"]
-    backend_proc = subprocess.Popen(backend_cmd, cwd=backend_dir)
-
-    print("[2/2] Starting React + Vite Frontend Server on http://localhost:5173...")
-    npm_cmd = "npm.cmd" if os.name == "nt" else "npm"
-    frontend_cmd = [npm_cmd, "run", "dev"]
-    frontend_proc = subprocess.Popen(frontend_cmd, cwd=frontend_dir)
-
-    print("\n" + "=" * 75)
-    print("🚀 BOTH SERVERS RUNNING!")
-    print("  • Frontend UI: http://localhost:5173")
-    print("  • Backend API: http://localhost:8000 (Docs: http://localhost:8000/docs)")
-    print("  • Press Ctrl+C in this terminal to stop both servers.")
-    print("=" * 75)
-
+    backend = [
+        sys.executable,
+        "-m",
+        "uvicorn",
+        "app.main:app",
+        "--app-dir",
+        "backend",
+        "--port",
+        str(args.port),
+        "--reload",
+        "--reload-dir",
+        "backend",
+    ]
+    processes = []
     try:
-        while True:
-            time.sleep(1)
+        processes.append(subprocess.Popen(backend, cwd=ROOT))
+        env = {**os.environ, "API_PROXY_TARGET": f"http://127.0.0.1:{args.port}"}
+        processes.append(
+            subprocess.Popen(
+                [npm, "run", "dev", "--", "--strictPort"], cwd=ROOT / "frontend", env=env
+            )
+        )
+        while all(p.poll() is None for p in processes):
+            time.sleep(0.5)
+        raise SystemExit("A server exited. Check the logs above.")
     except KeyboardInterrupt:
-        print("\n[*] Stopping development servers...")
-        backend_proc.terminate()
-        frontend_proc.terminate()
-        print("[+] Servers stopped cleanly.")
+        pass
+    finally:
+        for process in processes:
+            if process.poll() is None:
+                process.terminate()
+            try:
+                process.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--check", action="store_true", help="Verify configuration without blocking")
-    args = parser.parse_args()
-    launch_servers(check_only=args.check)
+    main()

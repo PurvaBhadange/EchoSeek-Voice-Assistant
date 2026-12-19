@@ -1,0 +1,148 @@
+import { test, expect } from "@playwright/test";
+import { createWater } from "../src/water.js";
+import { school, scatter, swim } from "../src/pondScene.js";
+
+test("koi scatter away from the impact and swim back on desktop and mobile", () => {
+  for (const [w, h] of [
+    [1440, 900],
+    [390, 844],
+  ]) {
+    const fish = school(w, h);
+    const distance = () =>
+      fish.reduce((sum, f) => sum + Math.hypot(f.x - w / 2, f.y - h / 2), 0) /
+      fish.length;
+    const before = distance();
+    scatter(fish, w / 2, h / 2, 1.15);
+    for (let i = 1; i <= 300; i++) {
+      swim(fish, w, h, i / 30, 1 / 30);
+      if (i === 30) expect(distance()).toBeGreaterThan(before * 1.2);
+      expect(
+        fish.every((f) => f.x >= 0 && f.x <= w && f.y >= 0 && f.y <= h),
+      ).toBe(true);
+    }
+    expect(Math.abs(distance() - before)).toBeLessThan(before * 0.1);
+  }
+});
+
+test("silence stays calm, audio onset makes one splash and cancel releases the mic", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      const context = new AudioContext();
+      const audio = context.createMediaStreamDestination();
+      const tone = context.createOscillator(),
+        gain = context.createGain();
+      tone.connect(gain).connect(audio);
+      gain.gain.value = 0;
+      tone.start();
+      await context.resume();
+      window.setLevel = (level) => {
+        gain.gain.value = level;
+      };
+      window.track = audio.stream.getAudioTracks()[0];
+      return audio.stream;
+    };
+  });
+  await page.goto("/");
+  const water = page.getByLabel("Make a splash in the pond");
+  await page.getByLabel("Start recording").click();
+  await expect(page.getByText(/Listening/)).toBeVisible();
+  await page.waitForTimeout(400);
+  await expect(water).not.toHaveAttribute("data-rippling");
+  await page.evaluate(() => window.setLevel(0.3));
+  await expect(water).toHaveAttribute("data-rippling");
+  await expect(water).not.toHaveAttribute("data-rippling", { timeout: 10000 });
+  await page.evaluate(() => window.setLevel(0));
+  await page.waitForTimeout(600);
+  await page.evaluate(() => window.setLevel(0.3));
+  await expect(water).toHaveAttribute("data-rippling");
+  await page.getByRole("button", { name: "Cancel recording" }).click();
+  expect(await page.evaluate(() => window.track.readyState)).toBe("ended");
+});
+
+test("reduced motion freezes the pond until play, then taps can make ripples without a mic", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const water = page.getByLabel("Make a splash in the pond");
+  await expect(water).toHaveAttribute("aria-disabled", "true");
+  await page.mouse.click(54, 380);
+  await expect(water).not.toHaveAttribute("data-rippling");
+  await page.getByLabel("Play pond animation").click();
+  await page.mouse.click(54, 380);
+  await expect(water).toHaveAttribute("data-rippling");
+  await page.getByLabel("Pause pond animation").click();
+  await expect(water).not.toHaveAttribute("data-rippling");
+  await expect(page.getByLabel("Start recording")).toBeEnabled();
+});
+
+test("a continuous wake spreads away from the stroke and dies out", () => {
+  const water = createWater(720, 480);
+  const sample = (x, y) =>
+    water.heightMap[
+      (Math.floor(y / water.cell) + 2) * water.cols +
+        Math.floor(x / water.cell) +
+        2
+    ];
+  water.trail(60, 200, 510, 200);
+  water.advance(1 / 90);
+  // Interior points between input events must also be disturbed.
+  for (const x of [120, 294, 450]) expect(sample(x, 200)).toBeLessThan(-0.1);
+  expect(sample(294, 245)).toBe(0);
+  water.advance(18 / 90);
+  expect(Math.abs(sample(294, 245))).toBeGreaterThan(0.1);
+  water.advance(2.5);
+  expect(water.active).toBe(false);
+  expect(water.heightMap.every((h) => h === 0)).toBe(true);
+});
+
+test("hover creates a wake with WebGL disabled and leaves the controls in place", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type, ...options) {
+      if (type === "webgl2") return null;
+      return original.call(this, type, ...options);
+    };
+  });
+  await page.goto("/");
+  const pond = page.locator(".pond");
+  await expect(pond).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const mic = page.getByLabel("Start recording");
+  const before = await mic.boundingBox();
+  await page.mouse.move(72, 300);
+  await page.mouse.move(368, 338, { steps: 8 });
+  await expect(pond).toHaveAttribute("data-rippling");
+  await expect(page.locator(".water-layer")).toBeHidden();
+  expect(await mic.boundingBox()).toEqual(before);
+  await page.getByLabel("Pause pond animation").click();
+  await page.mouse.move(100, 240, { steps: 4 });
+  await expect(pond).not.toHaveAttribute("data-rippling");
+});
+
+test("a finger can start a fresh wake after holding still", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const pond = page.locator(".pond");
+  await expect(pond).toBeVisible();
+  const input = await page.context().newCDPSession(page);
+  const touch = (type, x) =>
+    input.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: x ? [{ x, y: 360 }] : [],
+    });
+  await touch("touchStart", 28);
+  await expect(pond).toHaveAttribute("data-rippling");
+  await expect(pond).not.toHaveAttribute("data-rippling", { timeout: 10000 });
+  await touch("touchMove", 115);
+  await expect(pond).toHaveAttribute("data-rippling");
+  await touch("touchEnd");
+  await expect(page.getByLabel("Start recording")).toBeEnabled();
+});

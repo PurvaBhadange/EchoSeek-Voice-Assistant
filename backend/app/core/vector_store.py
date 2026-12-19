@@ -1,122 +1,188 @@
-"""
-FAISS Vector Store & Retrieval Engine
-Hacker House Goa 2026 — Task 2: Voice-Enabled RAG Model
+"""Shared public corpus plus bounded, session-specific SQLite snapshots."""
 
-Provides sub-millisecond similarity search using faiss.IndexFlatIP.
-Attaches chunk metadata and enforces minimum similarity score thresholds.
-"""
-
-import os
 import json
-import time
-from typing import List, Dict, Any, Tuple, Optional
+import sqlite3
+from contextlib import contextmanager
+from hashlib import sha256
+
+import faiss
 import numpy as np
-from pydantic import BaseModel
+from app.core.chunker import Chunk, Document, split_document
+from app.core.embedding import DIM
+from pydantic import BaseModel, TypeAdapter
 
-from app.core.chunker import Chunk
 
-class SearchResult(BaseModel):
+class Hit(BaseModel):
     chunk: Chunk
     score: float
-    rank: int
 
-class FAISSVectorStore:
-    def __init__(self, dimension: int = 384):
-        self.dimension = dimension
-        self.index = None
-        self.chunks: List[Chunk] = []
 
-    def _init_faiss(self):
-        try:
-            import faiss
-            return faiss
-        except ImportError:
-            raise ImportError("faiss-cpu is required. Install via: pip install faiss-cpu")
+def read_corpus(path):
+    docs = TypeAdapter(list[Document]).validate_json(path.read_bytes())
+    if len({doc.id for doc in docs}) != len(docs):
+        raise ValueError("Duplicate corpus IDs")
+    return docs
 
-    def build_index(self, embeddings: np.ndarray, chunks: List[Chunk]):
-        """
-        Builds in-memory FAISS IndexFlatIP (Inner Product / Cosine Similarity).
-        """
-        faiss = self._init_faiss()
-        assert embeddings.shape[1] == self.dimension, f"Expected dimension {self.dimension}, got {embeddings.shape[1]}"
-        
-        self.index = faiss.IndexFlatIP(self.dimension)
-        # Enforce float32 array type
-        embeddings_f32 = embeddings.astype(np.float32)
-        self.index.add(embeddings_f32)
+
+class Index:
+    def __init__(self, chunks, matrix):
+        if matrix.shape != (len(chunks), DIM) or not np.allclose(
+            np.linalg.norm(matrix, axis=1), 1, atol=1e-4
+        ):
+            raise ValueError("Invalid vector count, dimension or normalization")
         self.chunks = chunks
-        print(f"[+] FAISS Index built with {self.index.ntotal} vectors (Dim: {self.dimension})")
+        self.index = faiss.IndexFlatIP(DIM)
+        self.index.add(np.ascontiguousarray(matrix, dtype=np.float32))
 
-    def save_index(self, directory: str):
-        """
-        Saves index binary and chunk metadata to disk.
-        """
-        faiss = self._init_faiss()
-        os.makedirs(directory, exist_ok=True)
-        index_file = os.path.join(directory, "index.faiss")
-        chunks_file = os.path.join(directory, "chunks.json")
+    def search(self, vector, k, threshold):
+        if not self.chunks:
+            return []
+        scores, ids = self.index.search(vector.reshape(1, -1), min(k, len(self.chunks)))
+        return [
+            Hit(chunk=self.chunks[i], score=float(score))
+            for i, score in zip(ids[0], scores[0])
+            if score >= threshold
+        ]
 
-        if self.index is not None:
-            faiss.write_index(self.index, index_file)
-            
-        chunks_data = [c.model_dump() for c in self.chunks]
-        with open(chunks_file, "w", encoding="utf-8") as f:
-            json.dump(chunks_data, f, indent=2, ensure_ascii=False)
-            
-        print(f"[+] Saved FAISS index to {index_file} and chunks to {chunks_file}")
 
-    def load_index(self, directory: str) -> bool:
-        """
-        Loads index binary and chunk metadata from disk.
-        """
-        faiss = self._init_faiss()
-        index_file = os.path.join(directory, "index.faiss")
-        chunks_file = os.path.join(directory, "chunks.json")
+class DuplicateDocument(ValueError):
+    pass
 
-        if not (os.path.exists(index_file) and os.path.exists(chunks_file)):
-            print(f"[!] FAISS index files not found in {directory}")
-            return False
 
-        self.index = faiss.read_index(index_file)
-        
-        with open(chunks_file, "r", encoding="utf-8") as f:
-            chunks_data = json.load(f)
-            self.chunks = [Chunk(**c) for c in chunks_data]
-            
-        print(f"[+] Loaded FAISS index ({self.index.ntotal} vectors) from {directory}")
-        return True
+class Store:
+    def __init__(self, settings, engine):
+        self.settings = settings
+        self.engine = engine
+        self.docs = read_corpus(settings.corpus)
+        self.base = None
+        if self.docs:
+            chunks = [c for doc in self.docs for c in self.chunks(doc)]
+            self.base = Index(chunks, engine.embed_passages([c.text for c in chunks]))
+        settings.data_dir.mkdir(parents=True, exist_ok=True)
+        self.path = settings.data_dir / "echo.sqlite3"
+        with self.db() as db:
+            db.executescript("""
+            CREATE TABLE IF NOT EXISTS model (id INTEGER PRIMARY KEY, fingerprint TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS documents (
+                id TEXT PRIMARY KEY, owner TEXT NOT NULL, title TEXT NOT NULL,
+                digest TEXT NOT NULL, UNIQUE(owner,digest));
+            CREATE TABLE IF NOT EXISTS chunks (
+                doc TEXT REFERENCES documents(id) ON DELETE CASCADE,
+                metadata TEXT NOT NULL, vector BLOB NOT NULL);
+            CREATE INDEX IF NOT EXISTS chunks_doc ON chunks(doc);
+            CREATE TABLE IF NOT EXISTS history (
+                id INTEGER PRIMARY KEY, owner TEXT NOT NULL, payload TEXT NOT NULL);
+            CREATE INDEX IF NOT EXISTS history_owner ON history(owner,id);
+            """)
+            db.execute("INSERT OR IGNORE INTO model VALUES(1,?)", (engine.fingerprint,))
+            if (
+                db.execute("SELECT fingerprint FROM model WHERE id=1").fetchone()[0]
+                != engine.fingerprint
+            ):
+                raise RuntimeError(
+                    "Stored vectors use a different model. Reindex into a new DATA_DIR."
+                )
 
-    def search(
-        self,
-        query_vector: np.ndarray,
-        top_k: int = 3,
-        score_threshold: float = 0.30
-    ) -> Tuple[List[SearchResult], float]:
-        """
-        Executes Top-K vector search against FAISS index.
-        Returns Tuple[List[SearchResult], search_latency_ms]
-        """
-        if self.index is None or self.index.ntotal == 0:
-            return [], 0.0
+    @contextmanager
+    def db(self):
+        db = sqlite3.connect(self.path, timeout=10)
+        try:
+            db.execute("PRAGMA foreign_keys=ON")
+            with db:
+                yield db
+        finally:
+            db.close()
 
-        if query_vector.ndim == 1:
-            query_vector = np.expand_dims(query_vector, axis=0)
-        query_vector_f32 = query_vector.astype(np.float32)
+    def chunks(self, doc):
+        return split_document(
+            doc, self.settings.chunk_size, self.settings.chunk_overlap, self.engine.fits
+        )
 
-        start_time = time.perf_counter()
-        scores, indices = self.index.search(query_vector_f32, min(top_k, self.index.ntotal))
-        search_latency_ms = (time.perf_counter() - start_time) * 1000
+    def ingest(self, owner, doc):
+        digest = sha256(doc.text.encode()).hexdigest()
+        chunks = list(self.chunks(doc))
+        if not chunks or len(chunks) > 256:
+            raise ValueError("Upload must produce between 1 and 256 chunks")
+        vectors = self.engine.embed_passages([c.text for c in chunks])
+        Index(chunks, vectors)  # Validate the entire batch before publishing it.
+        with self.db() as db:
+            db.execute("BEGIN IMMEDIATE")
+            count = db.execute(
+                "SELECT count(*) FROM chunks JOIN documents ON documents.id=chunks.doc WHERE owner=?",
+                (owner,),
+            ).fetchone()[0]
+            if count + len(chunks) > 1000:
+                raise ValueError("Workspace limit reached. Remove documents before uploading more.")
+            try:
+                db.execute(
+                    "INSERT INTO documents VALUES(?,?,?,?)", (doc.id, owner, doc.title, digest)
+                )
+            except sqlite3.IntegrityError as exc:
+                raise DuplicateDocument("This document is already indexed") from exc
+            db.executemany(
+                "INSERT INTO chunks VALUES(?,?,?)",
+                [
+                    (doc.id, c.model_dump_json(), v.astype("<f4").tobytes())
+                    for c, v in zip(chunks, vectors, strict=True)
+                ],
+            )
+        return len(chunks)
 
-        results = []
-        for rank, (score, idx) in enumerate(zip(scores[0], indices[0]), start=1):
-            if idx < 0 or idx >= len(self.chunks):
-                continue
-            score_val = float(score)
-            if score_val >= score_threshold:
-                results.append(SearchResult(
-                    chunk=self.chunks[idx],
-                    score=score_val,
-                    rank=rank
-                ))
+    def search(self, owner, vector, k, threshold, document_id=None):
+        # A selected upload replaces the shared library for this request.
+        hits = self.base.search(vector, k, threshold) if self.base and document_id is None else []
+        with self.db() as db:
+            rows = db.execute(
+                """SELECT metadata,vector FROM chunks JOIN documents ON documents.id=chunks.doc
+                WHERE owner=? AND (? IS NULL OR documents.id=?) ORDER BY chunks.rowid""",
+                (owner, document_id, document_id),
+            ).fetchall()
+        if document_id is not None and not rows:
+            raise ValueError("Document unavailable. Choose another file in Library.")
+        if rows:
+            private = Index(
+                [Chunk.model_validate_json(m) for m, _ in rows],
+                np.stack([np.frombuffer(v, dtype="<f4") for _, v in rows]),
+            )
+            hits.extend(private.search(vector, k, threshold))
+        return sorted(hits, key=lambda hit: hit.score, reverse=True)[:k]
 
-        return results, search_latency_ms
+    def documents(self, owner):
+        with self.db() as db:
+            return [
+                {"id": i, "title": t, "chunks": n}
+                for i, t, n in db.execute(
+                    "SELECT id,title,count(*) FROM documents JOIN chunks ON id=doc WHERE owner=? GROUP BY id ORDER BY documents.rowid DESC",
+                    (owner,),
+                )
+            ]
+
+    def delete(self, owner, doc_id):
+        with self.db() as db:
+            return db.execute(
+                "DELETE FROM documents WHERE owner=? AND id=?", (owner, doc_id)
+            ).rowcount
+
+    def record(self, owner, item):
+        with self.db() as db:
+            db.execute(
+                "INSERT INTO history(owner,payload) VALUES(?,?)",
+                (owner, json.dumps(item, ensure_ascii=False)),
+            )
+            db.execute(
+                "DELETE FROM history WHERE owner=? AND id NOT IN (SELECT id FROM history WHERE owner=? ORDER BY id DESC LIMIT 50)",
+                (owner, owner),
+            )
+
+    def history(self, owner):
+        with self.db() as db:
+            return [
+                json.loads(payload)
+                for (payload,) in db.execute(
+                    "SELECT payload FROM history WHERE owner=? ORDER BY id DESC", (owner,)
+                )
+            ]
+
+    def clear(self, owner):
+        with self.db() as db:
+            db.execute("DELETE FROM history WHERE owner=?", (owner,))
