@@ -2,14 +2,88 @@ html:has(.pond) {
   scroll-padding-top: var(--header);
   background: #022735;
 }
-body:has(.pond) header::after {
+/* Four depth marks with a pearl driven by the underwater camera. */
+.depth-gauge {
+  --step: clamp(46px, 7vh, 66px);
+  position: fixed;
+  top: 50%;
+  right: clamp(8px, 1.7vw, 42px);
+  transform: translateY(-50%);
+  display: grid;
+  filter: drop-shadow(0 1px 3px #00141c);
+}
+.depth-gauge button {
+  position: relative;
+  width: 48px;
+  height: var(--step);
+  padding: 0;
+  border: 0;
+  color: #edffffc9;
+}
+.depth-gauge button::before {
   content: "";
   position: absolute;
-  inset: auto 0 -1px;
+  right: 6px;
+  width: 15px;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  transition: width 0.3s;
+}
+.depth-gauge button:not(:last-of-type)::after {
+  content: "";
+  position: absolute;
+  right: 6px;
+  top: 75%;
   height: 1px;
-  background: linear-gradient(90deg, #cff8ee77, var(--sun));
-  transform-origin: left;
-  transform: scaleX(var(--depth, 0));
+  width: 6px;
+  background: #e8feff88;
+  box-shadow:
+    0 calc(var(--step) / 4) #e8feff88,
+    0 calc(var(--step) / 2) #e8feff88;
+}
+.depth-gauge button:is(:hover, :focus-visible, [aria-current]) {
+  color: var(--sun);
+  background: transparent;
+}
+.depth-gauge button:is(:hover, :focus-visible, [aria-current])::before {
+  width: 29px;
+}
+.depth-gauge i {
+  position: absolute;
+  right: 42px;
+  top: calc(var(--step) * 0.5 + (100% - var(--step)) * var(--depth, 0));
+  transform: translateY(-50%);
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #fff4ca;
+  box-shadow:
+    0 0 4px #ffc66a,
+    0 0 12px 3px #ffa73480;
+  pointer-events: none;
+}
+.depth-gauge span {
+  position: absolute;
+  right: 60px;
+  opacity: 0;
+  transform: translateX(5px);
+  transition:
+    opacity 0.18s,
+    transform 0.18s;
+  font-size: 0.73rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+.depth-gauge button:is(:hover, :focus-visible) span {
+  opacity: 1;
+  transform: none;
+}
+@media (max-width: 1099px), (max-height: 470px) {
+  .depth-gauge {
+    display: none;
+  }
 }
 .level {
   min-height: calc(100svh - var(--header, 83px));

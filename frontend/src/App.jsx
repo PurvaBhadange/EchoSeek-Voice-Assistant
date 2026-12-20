@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import {
   Mic,
-  Compass,
   Globe2,
   ChevronDown,
   Settings,
@@ -13,8 +12,6 @@ import {
   MessageSquare,
   ShieldCheck,
   ArrowUp,
-  History,
-  Library,
   X,
   RefreshCw,
   AudioLines,
@@ -30,12 +27,26 @@ import "./dive.css";
 import { navigate, useDive } from "./dive";
 import { Result } from "./Results";
 
-const tabs = [
-  ["Ask", Mic],
-  ["Explore", Compass],
-  ["History", History],
-  ["Library", Library],
-];
+const tabs = ["Ask", "Explore", "History", "Library"];
+
+function DepthGauge({ current }) {
+  return (
+    <div className="depth-gauge" role="group" aria-label="Pond depth">
+      {tabs.map((title) => (
+        <button
+          key={title}
+          aria-label={`Dive to ${title}`}
+          aria-current={current === title ? "location" : undefined}
+          onClick={() => navigate(title)}
+        >
+          <span>{title}</span>
+        </button>
+      ))}
+      <i aria-hidden="true" />
+    </div>
+  );
+}
+
 const langs = {
   "en-IN": "English (India)",
   "hi-IN": "हिन्दी",
@@ -110,17 +121,17 @@ export default function App() {
             <img src="/mark.svg" width="42" height="42" alt="" />
             EchoSeek
           </div>
-          <nav>
-            {tabs.map(([title, Icon]) => (
+          <nav aria-label="Sections">
+            {tabs.map((title) => (
               <button
                 key={title}
                 aria-current={tab === title ? "location" : undefined}
-                onClick={() => {
-                  navigate(title);
-                }}
+                onClick={() => navigate(title)}
               >
-                <Icon />
                 {title}
+                <svg className="wake" viewBox="0 0 40 8" aria-hidden="true">
+                  <path d="M1 4 Q6 0 11 4 T21 4 T31 4 Q35 7 39 4" />
+                </svg>
               </button>
             ))}
           </nav>
@@ -143,6 +154,7 @@ export default function App() {
             </button>
           </div>
         </div>
+        {health && opts && !locked && <DepthGauge current={tab} />}
       </header>
       <main className="wrap">
         {error && (

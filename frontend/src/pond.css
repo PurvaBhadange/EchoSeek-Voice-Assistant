@@ -38,9 +38,38 @@ body:has(.pond) header {
   z-index: 2;
   position: sticky;
   top: 0;
-  background: #031e2e85;
-  backdrop-filter: blur(14px);
-  border-color: #d8f7fa38;
+  background: transparent;
+  border: none;
+  pointer-events: none;
+  text-shadow:
+    0 1px 5px #001720,
+    0 1px 16px #001720;
+}
+body:has(.pond) header::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 -38px;
+  background: linear-gradient(#001923db, #001c2b8c 48%, transparent);
+}
+/* Soften text passing behind the controls without a hard lower edge. */
+body:has(.pond) header::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 -24px;
+  backdrop-filter: blur(10px);
+  mask-image: linear-gradient(black 48%, transparent);
+  opacity: var(--veil, 0);
+}
+body:has(.pond) header button {
+  pointer-events: auto;
+}
+body:has(.pond) header .top {
+  width: min(92%, 1560px);
+}
+body:has(.pond) nav button {
+  text-shadow: inherit;
 }
 body:has(.pond) :is(.logo, nav button, .icon) {
   color: #f7fcfa;
@@ -51,16 +80,16 @@ body:has(.pond) .logo img {
 body:has(.pond) nav button:is([aria-current], :hover) {
   color: var(--sun);
 }
-body:has(.pond) nav button[aria-current]:after {
-  background: var(--sun);
-  box-shadow: 0 -3px 12px #ffda9855;
-}
 body:has(.pond) .add {
-  background: var(--pearl);
-  color: #103d40;
+  background: #04283466;
+  border: 1px solid #fff2ca80;
+  color: var(--pearl);
+  padding-block: 9px;
+  backdrop-filter: blur(8px);
 }
 body:has(.pond) .add:hover {
   background: var(--sun);
+  color: #103d40;
 }
 body:has(.pond) .icon,
 .motion {

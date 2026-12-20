@@ -503,3 +503,33 @@ test("general answers are explicit and visibly separate from document answers", 
   );
   await expect(page.locator("#Ask .source")).toHaveCount(0);
 });
+
+test("depth marks move with the camera and link to every section", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 820 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const gauge = page.getByRole("group", { name: "Pond depth" });
+  await expect(gauge).toBeVisible();
+  for (const name of ["Explore", "History", "Library", "Ask"]) {
+    const mark = gauge.getByRole("button", { name: "Dive to " + name });
+    await mark.click();
+    await expect(mark).toHaveAttribute("aria-current", "location");
+    await expect(page.locator("nav [aria-current]")).toHaveText(name);
+    const pearl = await gauge.locator("i").boundingBox();
+    const target = await mark.boundingBox();
+    expect(
+      Math.abs(pearl.y + pearl.height / 2 - target.y - target.height / 2),
+    ).toBeLessThan(4);
+  }
+  await page.setViewportSize({ width: 320, height: 700 });
+  await expect(gauge).toBeHidden();
+  await expect(
+    page
+      .getByRole("button", { name: "Add document", exact: true })
+      .locator("svg"),
+  ).toBeVisible();
+  await page.locator("nav").getByText("Library").click();
+  await expect(page.locator("nav [aria-current]")).toHaveText("Library");
+});

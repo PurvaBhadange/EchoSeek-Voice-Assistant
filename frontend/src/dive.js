@@ -45,6 +45,9 @@ export function useDive(ready) {
     function draw() {
       const y = window.scrollY;
       if (previousY === y) return;
+      if (previousY === undefined || previousY < 60 || y < 60) {
+        header.style.setProperty("--veil", Math.min(1, Math.max(0, y / 60)));
+      }
       previousY = y;
       const depth = depthAt(stops, y);
       header.style.setProperty("--depth", depth / (stops.length - 1));
