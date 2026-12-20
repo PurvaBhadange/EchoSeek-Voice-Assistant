@@ -304,6 +304,8 @@ test("pond banks keep the artwork ratio and the Ask controls fit the screen", as
   await expect(page.locator("#Ask .question")).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   for (const [width, height] of [
+    [1520, 718],
+    [1916, 901],
     [1520, 727],
     [1890, 910],
     [1366, 640],
@@ -312,8 +314,13 @@ test("pond banks keep the artwork ratio and the Ask controls fit the screen", as
     [360, 740],
   ]) {
     await page.setViewportSize({ width, height });
-    const { slices } = pondLayout(width, height);
-    for (const bank of [slices[0], slices[2]]) {
+    const { slices, scale, extraY } = pondLayout(width, height);
+    if (width / height >= 2) {
+      expect(scale * 1672).toBeGreaterThan(width * 0.92);
+      expect(146 * scale).toBeGreaterThan(height * 0.16);
+      expect(extraY + 878 * scale).toBeLessThan(height);
+    }
+    for (const bank of [slices[0], slices.at(-1)]) {
       expect(bank[6] / bank[7]).toBeCloseTo(bank[2] / bank[3], 5);
     }
     await expect

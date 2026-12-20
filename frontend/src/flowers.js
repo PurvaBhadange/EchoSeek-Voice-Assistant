@@ -87,14 +87,12 @@ const tall = {
 // Each closed contour is a separate floating surface. A damped spring
 // raises the touched edge, then settles when the pointer moves away.
 function parts(paths, flower, layout) {
-  const { art, horizontal, extra, scale } = layout;
-  const end = (horizontal ? art.waterX : art.waterY)[1];
+  const { art, extraX, extraY, scale } = layout;
   return paths.match(/M[^Z]+Z/g).map((d) => {
     // Each contour stays entirely on one bank, so its initial M identifies it.
     const [x, y] = d.slice(1).split(/\D+/, 2).map(Number);
-    const shift = (horizontal ? x : y) >= end ? extra : 0;
-    const dx = horizontal ? shift : 0,
-      dy = horizontal ? 0 : shift;
+    const dx = x >= art.waterX[1] ? extraX : 0;
+    const dy = y >= art.waterY[1] ? extraY : 0;
     const path = new Path2D(d);
     const projected = new Path2D();
     projected.addPath(path, { a: scale, d: scale, e: dx, f: dy });
@@ -102,28 +100,35 @@ function parts(paths, flower, layout) {
   });
 }
 
-// Keep the banks at one scale. Only the unobstructed water between them
-// absorbs the difference between the artwork and the viewport aspect ratios.
+// Only the open water between banks can stretch. Skip cuts along any
+// axis where the original image already fits.
+function bands(size, [start, end], scale, extra) {
+  if (Math.abs(extra) < 0.001) return [[0, size, 0, size * scale]];
+  return [
+    [0, start, 0, start * scale],
+    [start, end - start, start * scale, (end - start) * scale + extra],
+    [end, size - end, end * scale + extra, (size - end) * scale],
+  ];
+}
+
 export function pondLayout(width, height) {
   const art = width > height ? wide : tall;
-  const scale = Math.min(
-    height / art.height,
-    width / (art === tall ? 480 : art.width),
+  // On wide desktops keep the top lotus below the logo. Allow up to
+  // 36px of bottom margin and 75px of open water to leave the frame.
+  const scale =
+    art === wide
+      ? Math.min(width / art.width, height / (art.height - 36 - 75))
+      : Math.min(width / 480, height / art.height);
+  const extraX = width - art.width * scale;
+  const extraY =
+    Math.max(height - art.height * scale, 0) +
+    Math.min(height - (art.height - 36) * scale, 0);
+  const cols = bands(art.width, art.waterX, scale, extraX);
+  const rows = bands(art.height, art.waterY, scale, extraY);
+  const slices = rows.flatMap(([y, h, dy, dh]) =>
+    cols.map(([x, w, dx, dw]) => [x, y, w, h, dx, dy, dw, dh]),
   );
-  const horizontal = height <= art.height * scale + 0.001;
-  const [start, end] = horizontal ? art.waterX : art.waterY;
-  const size = horizontal ? art.width : art.height;
-  const extra = (horizontal ? width : height) - size * scale;
-  const cuts = [0, start, end, size];
-  const dest = [0, start * scale, end * scale + extra, size * scale + extra];
-  const slices = [0, 1, 2].map((i) => {
-    const length = cuts[i + 1] - cuts[i],
-      span = dest[i + 1] - dest[i];
-    return horizontal
-      ? [cuts[i], 0, length, art.height, dest[i], 0, span, height]
-      : [0, cuts[i], art.width, length, 0, dest[i], width, span];
-  });
-  return { art, scale, horizontal, extra, slices };
+  return { art, scale, extraX, extraY, slices };
 }
 
 export function lotusMask(width, height, water) {
