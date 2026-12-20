@@ -255,14 +255,12 @@ nav button[aria-current] .wake {
   background: var(--sun);
   color: #103d40;
 }
-.icon,
-.motion {
+.icon {
   background: #0b354a78;
   border: 1px solid #d4f6ff59;
   color: white;
 }
-.icon:hover:not(:disabled),
-.motion:hover:not(:disabled) {
+.icon:hover:not(:disabled) {
   background: #234b59;
   color: var(--sun);
 }

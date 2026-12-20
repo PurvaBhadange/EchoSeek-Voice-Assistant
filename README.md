@@ -1,6 +1,6 @@
 # EchoSeek
 
-Ask questions by text or voice, inspect the passages behind each match and add your own documents. EchoSeek combines semantic search with keyword ranking on a Python server. **Documents only** starts with direct excerpts. **General AI** uses a separately configured Ollama model without access to the library. The [backend guide](docs/architecture.md) explains the choices and a server setup without paid APIs.
+Ask questions by text or voice, inspect the passages behind each match and add your own documents. EchoSeek combines semantic search with keyword ranking on a Python server. **Documents only** builds an answer from source sentences or structured entries and keeps verbatim evidence under Sources. **General AI** uses a separately configured Ollama model without access to the library. The [backend guide](docs/architecture.md) explains the choices and a server setup without paid APIs.
 
 **Scope** — This configuration targets a single server for a trusted group. The [bundled library](data/sample/README.md) contains 92 source-linked passages covering 46 topics in English and Hindi. The [MSMARCO-XI importer](#use-msmarco-xi) loads a separate, genuine validation subset. Search works across languages, but direct excerpts always retain their source language.
 
@@ -24,7 +24,7 @@ Use **Add document** to upload a file or paste your notes. Choose **Ask this doc
 
 Scroll down from **Ask** or use the top navigation. A single camera follows the scroll position underwater. Ten 3D koi with seven scale patterns swim at different depths. Their spines follow each turn and their fins move independently. Shoals, sunbeams, bubbles and light on the stones keep moving while you read. Mouse-wheel steps ease into place. Touch, keyboard and small trackpad gestures keep native scrolling. Move the pointer or tap near a koi to startle it. **Explore** compares passages below the lily pads. **History** shows the latest three questions beside the roots. Open an entry for its answer and sources, or select **Show more** for older entries. **Library** keeps uploads and document search together at the pond floor. **Back to the surface** returns to the question box. Drafts stay in place as you scroll. Moving to another section cancels an active recording.
 
-On **Ask**, move the cursor or drag a finger across the pond to leave a wake. Waves bend the view of the pond and the koi while the controls stay still. A tap or the start of speech scatters the fish. The water uses WebGL 2 when available and switches to Canvas 2D on slower devices. EchoSeek and Sarvam modes use a local volume detector on the existing recording stream, so loud background sounds can also trigger ripples. Browser dictation uses the browser’s speech events or first transcript. The pond never requests microphone access on its own. The pause button freezes the scene, and reduced motion starts it paused.
+On **Ask**, move the cursor or drag a finger across the pond to leave a wake. Waves bend the view of the pond and the koi while the controls stay still. A tap or the start of speech scatters the fish. The water uses WebGL 2 when available and switches to Canvas 2D on slower devices. EchoSeek and Sarvam modes use a local volume detector on the existing recording stream, so loud background sounds can also trigger ripples. Browser dictation uses the browser’s speech events or first transcript. The pond never requests microphone access on its own. The pond automatically follows the device’s reduced-motion setting.
 
 For a first search without uploading a document, choose a question from **Try the sample library**. Use **Listen** to hear the result with a browser voice. Expand **Sources** to inspect the retrieved text and follow a source link when available.
 
@@ -68,7 +68,7 @@ Copy [.env.example](.env.example) to `.env` at the repository root and restart t
 | `CORPUS` and `DATA_DIR` | Shared JSON document list and persistent SQLite directory. Relative paths resolve from the project root. |
 | `ENVIRONMENT`, `ACCESS_KEY` and `CORS_ORIGINS` | Production requires personal keys or one shared server key and explicit frontend origins. |
 
-A direct match is a verbatim passage, which may only partially answer a question. Generated summaries include quotes checked against retrieved chunk IDs. The quotes establish provenance. They do not prove that a summary is correct. If provider output is invalid, EchoSeek labels the fallback and shows an excerpt. If no passage meets the threshold, the system skips Gemini. Common incomplete questions prompt clarification.
+Ask selects relevant sentences and formats structured entries such as project stacks. Explore shows the original passages. Generated summaries include quotes checked against retrieved chunk IDs. The quotes establish provenance. They do not prove that a summary is correct. If provider output is invalid, EchoSeek labels the fallback and uses local answer composition. If no passage meets the threshold, the system skips Gemini. Common incomplete questions prompt clarification.
 
 ## Use MSMARCO-XI
 
@@ -93,7 +93,7 @@ python scripts/benchmark_latency.py -n 30
 npm --prefix frontend run build
 ```
 
-For tests without downloading a model, use `python -m pytest -m "not model"`. For browser tests, start the local app with the demo corpus, Whisper enabled and no provider credentials, then run the following in a second terminal.
+For tests without downloading a model, use `python -m pytest -m "not model"`. For browser tests, start the local app with the demo corpus, Whisper enabled, `REQUESTS_PER_MINUTE=240` on the isolated test server and no provider credentials, then run the following in a second terminal.
 
 ```sh
 cd frontend

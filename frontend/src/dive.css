@@ -421,18 +421,6 @@ time,
   }
 }
 @media (max-width: 800px), (max-aspect-ratio: 1/1) {
-  header .top {
-    padding-right: 48px;
-  }
-  header nav {
-    width: calc(100% + 48px);
-    margin-right: -48px;
-  }
-  .motion {
-    top: 11px;
-    right: 4%;
-    bottom: auto;
-  }
   .deep {
     justify-content: flex-start;
     padding: 36svh 0 105px;
@@ -501,19 +489,5 @@ time,
     width: 36px;
     height: 36px;
     padding: 0;
-  }
-}
-@media (min-width: 901px) and (max-aspect-ratio: 1/1) {
-  header .top {
-    padding-right: 0;
-  }
-  header nav {
-    width: auto;
-    margin-right: 0;
-  }
-  .motion {
-    top: auto;
-    bottom: 16px;
-    right: 16px;
   }
 }

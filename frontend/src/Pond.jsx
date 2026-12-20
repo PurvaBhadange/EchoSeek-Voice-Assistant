@@ -5,7 +5,6 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { Pause, Play } from "lucide-react";
 import { createPond } from "./pondScene.js";
 
 const Pond = forwardRef(function Pond({ active }, ref) {
@@ -73,7 +72,6 @@ const Pond = forwardRef(function Pond({ active }, ref) {
     }),
     [],
   );
-  const label = paused ? "Play pond animation" : "Pause pond animation";
   return (
     <>
       <canvas
@@ -109,16 +107,6 @@ const Pond = forwardRef(function Pond({ active }, ref) {
         }}
       />
       <canvas className="water-layer" ref={layer} hidden aria-hidden="true" />
-      <button
-        type="button"
-        className="motion"
-        aria-pressed={paused}
-        aria-label={label}
-        title={label}
-        onClick={() => setPaused(!paused)}
-      >
-        {paused ? <Play /> : <Pause />}
-      </button>
     </>
   );
 });

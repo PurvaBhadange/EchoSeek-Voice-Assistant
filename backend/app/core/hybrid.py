@@ -107,28 +107,3 @@ def hybrid_search(indexes, query, vector, k, threshold):
         if hit.keyword_rank:
             hit.fusion += boost / (3 + hit.keyword_rank)
     return sorted(ordered, key=lambda h: h.fusion, reverse=True)[:k]
-
-
-def excerpt(chunk, query):
-    """Keep a verbatim, bounded window around a short lookup in a long upload."""
-    text = chunk.text
-    if chunk.source != "Upload" or len(text) <= 240 or len(terms(query)) > 3:
-        return text
-    needle = re.search(r"(?<!\w)" + re.escape(query.strip()) + r"(?!\w)", text, re.IGNORECASE)
-    if not needle:
-        return text
-    start = max(0, needle.start() - 75)
-    end = min(len(text), needle.end() + 140)
-    before = text[start : needle.start()]
-    boundary = max(before.rfind(mark) for mark in ("\n", "•", ". ", "। "))
-    if boundary >= 0:
-        start += boundary + 1
-    elif start:
-        start += max(0, before.find(" ") + 1)
-    after = text[needle.end() : end]
-    stop = re.search(r"\n|•|[.!?।](?=\s)", after)
-    if stop:
-        end = needle.end() + stop.start() + 1
-    elif end < len(text) and " " in after:
-        end = needle.end() + after.rfind(" ")
-    return text[start:end].strip(" \n•")

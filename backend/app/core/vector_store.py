@@ -9,7 +9,7 @@ import faiss
 import numpy as np
 from app.core.chunker import Chunk, Document, split_document
 from app.core.embedding import DIM
-from app.core.evidence import PERSONAL, focused_hits, intent
+from app.core.evidence import PERSONAL, complete_sentences, focused_hits, intent
 from app.core.hybrid import Hit, Keywords, hybrid_search
 from pydantic import TypeAdapter
 
@@ -151,7 +151,10 @@ class Store:
                 return focused_hits(private, request, self.engine, vector, k, threshold)
             indexes.append(private)
         if query:
-            return hybrid_search(indexes, query, vector, k, threshold)
+            hits = hybrid_search(indexes, query, vector, k, threshold)
+            if answering and rows:
+                return complete_sentences(hits, private.chunks)
+            return hits
         hits = [h for index in indexes for h in index.search(vector, k, threshold)]
         return sorted(hits, key=lambda hit: hit.score, reverse=True)[:k]
 

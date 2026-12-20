@@ -5,9 +5,8 @@ from datetime import UTC, datetime
 from time import perf_counter
 from uuid import uuid4
 
-from app.core.evidence import intent
-from app.core.guardrails import AMBIGUOUS, BLOCKED, source, validated_sources
-from app.core.hybrid import excerpt
+from app.core.answers import compose
+from app.core.guardrails import AMBIGUOUS, BLOCKED, validated_sources
 from app.services.llm_service import general_answer, generate
 from app.services.providers import ProviderError
 from starlette.concurrency import run_in_threadpool
@@ -84,13 +83,13 @@ class Pipeline:
                 mode="no_evidence",
             )
             if hits:
-                await self.respond(result, hits, use_gemini)
+                await self.respond(result, hits, use_gemini, k)
         latency["total_ms"] = elapsed(start)
         if result["mode"] != "blocked":
             await run_in_threadpool(self.store.record, owner, result)
         return result
 
-    async def respond(self, result, hits, use_gemini):
+    async def respond(self, result, hits, use_gemini, k):
         ollama = bool(
             self.settings.ollama_url and self.settings.ollama_summaries and not use_gemini
         )
@@ -116,25 +115,18 @@ class Pipeline:
                     )
                     return
                 result["notice"] = (
-                    "Generated citations could not be verified. Showing a matching passage."
+                    "Generated citations could not be verified. Using local document search."
                 )
             except (ProviderError, TimeoutError):
-                result["notice"] = "Generation unavailable. Showing a matching passage."
+                result["notice"] = "Generation unavailable. Using local document search."
             finally:
                 result["latency"]["llm_ms"] = elapsed(start)
-        if intent(result["query"]) and hits[0].chunk.source == "Upload":
+        answer, sources = compose(result["query"], hits, k)
+        if answer:
+            exact = any(answer == ref["quote"] for ref in sources)
             result.update(
-                answer="\n\n".join(hit.chunk.text for hit in hits),
-                mode="extract",
-                is_grounded=True,
-                sources=[source(hit, hit.chunk.text) for hit in hits],
+                answer=answer,
+                mode="extract" if exact else "composed",
+                is_grounded=exact,
+                sources=sources,
             )
-            return
-        top = hits[0]
-        quote = excerpt(top.chunk, result["query"])
-        result.update(
-            answer=quote,
-            mode="extract",
-            is_grounded=True,
-            sources=[source(top, quote)],
-        )

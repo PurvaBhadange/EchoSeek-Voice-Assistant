@@ -589,9 +589,11 @@ Skills
         assert "AI/ML Intern" in role["answer"] and "Education" not in role["answer"], role
         stack = ask("Which technologies are used in Beacon?")
         assert (
-            stack["answer"]
+            stack["sources"][0]["quote"]
             == "Beacon – Financial Crime Surveillance Platform\nPython, XGBoost, DuckDB, FastAPI, React"
         ), stack
+        assert stack["answer"] == "Beacon uses Python, XGBoost, DuckDB, FastAPI, and React."
+        assert stack["mode"] == "composed"
         projects = ask("which projects demonstrate my python skills.", input_mode="whisper")
         assert len(projects["sources"]) == 2, projects
         assert "Beacon" in projects["answer"] and "Survey" in projects["answer"]
@@ -599,7 +601,7 @@ Skills
         for ref in projects["sources"]:
             assert ref["passage_id"] == doc["id"] and ref["quote"] in resume
         ml = ask("Where did I use machine learning in my projects?")
-        assert ml["answer"] == stack["answer"]
+        assert "Beacon" in ml["answer"] and "XGBoost" in ml["answer"]
         assert ml["sources"][0]["quote"] in resume
         assert ask("Which projects used TensorFlow?")["mode"] == "no_evidence"
         assert ask("Which is my favorite movie?")["mode"] == "no_evidence"
@@ -616,7 +618,8 @@ def test_project_evidence_crosses_overlap_but_never_files(client, cfg):
     assert doc["chunks_added"] > 1
     body = {"query": "Which technologies are used in Quartz?"}
     result = client.post(V + "query", json=body).json()
-    assert result["answer"] == text.split("• ")[1]
+    assert result["sources"][0]["quote"] == text.split("• ")[1]
+    assert result["answer"] == "Quartz uses Python, DuckDB, FastAPI, and React."
     other = client.post(V + "ingest", data={"text": "• Quartz – Research Software"}).json()
     assert (
         client.post(V + "query", json={**body, "document_id": other["id"]}).json()["mode"]
@@ -633,8 +636,79 @@ def test_dictated_project_stack_stays_scoped(client):
         "input_mode": "whisper",
     }
     result = client.post(V + "query", json=body).json()
-    assert result["answer"] == entry
+    assert result["answer"] == "Orchid uses Java and WebGL."
     assert result["sources"][0]["quote"] == entry
     assert client.post(V + "query", headers=B, json=body).json()["mode"] == "no_evidence"
     body["query"] = "Where did I use ML in my projects?"
     assert client.post(V + "query", json=body).json()["mode"] == "no_evidence"
+
+
+def test_long_document_project_overview_and_named_stack(client):
+    text = (
+        "Annual report. " * 200 + "Projects\n"
+        "• Delta – Reporting application\nPython, SQL, React\n"
+        "◦Goal: Track monthly sales.\n"
+        "• Delta Lake – Storage system\nJava, Scala\n"
+        "◦Goal: Store records.\n"
+        "• Orchid – Garden planner\nJavaScript, WebGL\n"
+        "◦Goal: Map garden plots.\nSkills\n• Languages: C++, SQL"
+    )
+    doc = client.post(V + "ingest", data={"text": text}).json()
+    assert doc["chunks_added"] > 4
+
+    def ask(query):
+        return client.post(V + "query", json={"query": query, "document_id": doc["id"]}).json()
+
+    stack = ask("What tech stack did I use while making the project Orchid.")
+    assert stack["answer"] == "Orchid uses JavaScript and WebGL."
+    assert stack["sources"][0]["quote"] in text
+    assert (
+        ask("What is the tech stack for Delta?")["answer"] == "Delta uses Python, SQL, and React."
+    )
+    overview = ask("Tell me about the project I build.")
+    assert "Track monthly sales" in overview["answer"]
+    assert "Map garden plots" in overview["answer"]
+    assert "Which project" in overview["answer"]
+    assert "Languages" not in overview["answer"]
+    assert all(ref["quote"] in text for ref in overview["sources"])
+    assert (
+        ask("What tech stack did I use while making the project Missing?")["mode"] == "no_evidence"
+    )
+
+
+def test_combine_distinct_policy_facts_across_a_long_file(client):
+    text = (
+        "Sapphire applications close on 12 May. "
+        + "Meeting notes. " * 170
+        + "Sapphire interviews begin on 19 May."
+    )
+    doc = client.post(V + "ingest", data={"text": text}).json()
+    response = client.post(
+        V + "query",
+        json={
+            "query": "When do Sapphire applications close and interviews begin?",
+            "document_id": doc["id"],
+        },
+    ).json()
+    assert (
+        response["answer"]
+        == "Sapphire applications close on 12 May. Sapphire interviews begin on 19 May."
+    )
+    assert len(response["sources"]) == 2
+    assert all(ref["quote"] in text for ref in response["sources"])
+
+
+def test_answer_completes_sentence_split_between_chunks(client, cfg):
+    cfg.chunk_size = 110
+    cfg.chunk_overlap = 28
+    answer = (
+        "The Sapphire grant covers travel and accommodation for students "
+        "attending the annual international conference in Berlin during September."
+    )
+    doc = client.post(V + "ingest", data={"text": answer + " Next item."}).json()
+    assert doc["chunks_added"] > 1
+    result = client.post(
+        V + "query", json={"query": "What does the Sapphire grant cover?", "document_id": doc["id"]}
+    ).json()
+    assert result["answer"] == answer
+    assert result["sources"][0]["quote"] == answer

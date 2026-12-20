@@ -3,7 +3,8 @@ import { BookOpen, Volume2, Square, ExternalLink } from "lucide-react";
 
 const modes = {
   general: "General AI · no document evidence",
-  extract: "Matching passage",
+  extract: "Answer",
+  composed: "Answer",
   summary: "AI summary · check the excerpts",
   no_evidence: "Insufficient evidence",
   blocked: "Request declined",

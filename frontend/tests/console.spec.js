@@ -344,7 +344,7 @@ test("leaving the surface cancels recording without uploading", async ({
   expect(sent).toEqual([]);
 });
 
-test("each depth keeps swimming at rest and the motion control freezes the water", async ({
+test("each depth keeps swimming at rest and reduced motion freezes the water", async ({
   page,
 }) => {
   const errors = [];
@@ -358,7 +358,7 @@ test("each depth keeps swimming at rest and the motion control freezes the water
     await scene.decode();
     await document.fonts.ready;
   });
-  const motion = page.locator(".motion");
+  await expect(page.locator(".motion")).toHaveCount(0);
   const water = page.locator(".underwater");
   const capture = () =>
     water.evaluate((scene) => {
@@ -386,15 +386,15 @@ test("each depth keeps swimming at rest and the motion control freezes the water
       .poll(() => water.evaluate((c) => Number(c.dataset.depth)))
       .toBeCloseTo(index + 1, 2);
     await expect(water).toHaveCSS("opacity", "1");
-    await expect(motion).toHaveAttribute("aria-pressed", "true");
+
     const still = await capture();
     await page.waitForTimeout(180);
     expect(await capture()).toEqual(still);
-    await motion.click();
+    await page.emulateMedia({ reducedMotion: "no-preference" });
     await expect.poll(capture).not.toEqual(still);
     const next = await capture();
     await expect.poll(capture).not.toEqual(next);
-    await motion.click();
+    await page.emulateMedia({ reducedMotion: "reduce" });
   }
   expect(errors).toEqual([]);
 });
@@ -441,7 +441,7 @@ test("Explore refracts the surface and shifts the light below it at rest", async
       });
     });
   const still = await sample();
-  await page.locator(".motion").click();
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   // A passing bubble or fish only affects a few pixels. Require a broad
   // change in illumination in both regions without moving the camera.
   await expect
@@ -568,4 +568,28 @@ test("the pond theme survives a slow reload and extends to Settings", async ({
   await dialog.getByRole("button", { name: "Done" }).click();
   await settings.click();
   await expect(dialog.getByLabel("Passage limit")).toHaveValue("5");
+});
+
+test("Ask frames a project answer and preserves the original wording under Sources", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const entry =
+    "PRISM – Financial Crime Surveillance Platform\nPython, XGBoost, DuckDB, FalkorDB, FastAPI, React";
+  await page
+    .getByLabel("Or paste text")
+    .fill("Background notes. ".repeat(180) + "\nProjects\n• " + entry);
+  await page.getByRole("button", { name: "Add to library" }).click();
+  await page.getByRole("button", { name: /Ask this document/ }).click();
+  const question = page.getByLabel("Question", { exact: true });
+  await question.fill(
+    "What tech stack did I use while making the project Prism.",
+  );
+  await question.press("Enter");
+  await expect(page.locator("#Ask .answer")).toHaveText(
+    "PRISM uses Python, XGBoost, DuckDB, FalkorDB, FastAPI, and React.",
+  );
+  await page.getByText("Sources (1)").click();
+  await expect(page.locator("#Ask blockquote")).toHaveText(entry);
 });

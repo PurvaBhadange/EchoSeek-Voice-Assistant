@@ -69,7 +69,7 @@ export function createDive(canvas, beforeFrame) {
   const reef = new Image();
   let previousDepth;
   const surface = document.querySelectorAll(".pond,.water-layer");
-  const motion = document.querySelector(".motion");
+  const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
   let width,
     height,
     mobile,
@@ -79,7 +79,7 @@ export function createDive(canvas, beforeFrame) {
     last = 0,
     camera = 0,
     target = 0;
-  let paused = motion.getAttribute("aria-pressed") === "true";
+  let paused = motion.matches;
   function resize() {
     width = canvas.clientWidth;
     height = canvas.clientHeight;
@@ -305,11 +305,10 @@ export function createDive(canvas, beforeFrame) {
   }
   function pause() {
     previousDepth = undefined;
-    paused = motion.getAttribute("aria-pressed") === "true";
+    paused = motion.matches;
     request();
   }
-  const observer = new MutationObserver(pause);
-  observer.observe(motion, { attributeFilter: ["aria-pressed"] });
+  motion.addEventListener("change", pause);
   const size = new ResizeObserver(resize);
   size.observe(canvas);
   light.onload = () => {
@@ -331,7 +330,7 @@ export function createDive(canvas, beforeFrame) {
       request();
     },
     destroy() {
-      observer.disconnect();
+      motion.removeEventListener("change", pause);
       size.disconnect();
       light.onload = null;
       reef.onload = null;

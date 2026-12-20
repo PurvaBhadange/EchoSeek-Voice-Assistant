@@ -6,7 +6,7 @@ from itertools import groupby
 from app.core.hybrid import STOP, Hit, terms
 
 PERSONAL = re.compile(
-    r"\b(?:my|mine|our|i (?:have|used|worked|built)|(?:do|did|have|am) i)\b"
+    r"\b(?:my|mine|our|i (?:have|used|worked|build|built|made|created|developed)|(?:do|did|have|am) i)\b"
     r"|(?:मेरी|मेरे|मेरा|मैंने|मुझे)\s",
     re.IGNORECASE,
 )
@@ -33,7 +33,7 @@ QUESTION_WORDS = (
     "i do did does have has had used use uses using work worked with on "
     "show list tell me about demonstrate demonstrates highlight skill skills experience "
     "relevant professional practical hands background can you please from resume cv "
-    "tech were built include showcase"
+    "tech were build built made making creating created developing developed building while include showcase describe explain summarize"
 )
 FILLER = STOP | PROJECT | STACK | set(QUESTION_WORDS.split())
 HEADER = re.compile(
@@ -46,15 +46,13 @@ HEADER = re.compile(
 def intent(query):
     # Normalize common dictation artifacts only in their local context.
     cleaned = re.sub(r"\b(?:take|tek|tech)\s+stack\b", "stack", query, flags=re.IGNORECASE)
-    cleaned = re.sub(
-        r"\b(?:the making of|building|creating)\s+(?=(?:my |the )?project\b)",
-        "",
-        cleaned,
-        flags=re.IGNORECASE,
-    )
     words = set(terms(re.sub(r"['’]s\b", "", cleaned, flags=re.IGNORECASE)))
     personal = bool(PERSONAL.search(query))
-    if words & PROJECT and not words & STACK and (personal or "projects" in words):
+    if (
+        words & PROJECT
+        and not words & STACK
+        and (personal or words & {"projects", "describe", "explain", "summarize", "about"})
+    ):
         kind = "projects"
     elif words & STACK and words & {"used", "uses", "use", "using", "stack", "built", "in", "for"}:
         kind = "stack"
@@ -65,6 +63,10 @@ def intent(query):
     anchors = words - FILLER
     if "machine-learning" in anchors:
         anchors = (anchors - {"machine-learning"}) | {"machine", "learning"}
+    if kind == "projects" and (
+        not anchors or words & {"describe", "about", "explain", "summarize"}
+    ):
+        return "overview", anchors
     if kind == "stack" and not anchors:
         return None
     return kind, anchors
@@ -119,6 +121,9 @@ def windows(text, kind, anchors):
                         or re.match(r"(?:tech|stack|tools|built with)", following, re.IGNORECASE)
                     ):
                         end = lines[i + 1].end()
+                if kind == "overview" and not ((named and end > line.end()) or prose):
+                    # A loose stack or a job bullet cannot identify a project.
+                    continue
                 quote = block[line.start() : end].strip()
                 if (
                     not prose
@@ -156,19 +161,72 @@ def focused_hits(index, request, engine, vector, k, threshold):
     for chunk, text in documents(index.chunks):
         for quote in windows(text, kind, anchors):
             if engine.fits(quote):
-                candidates.setdefault(quote, (chunk, chunk.start + text.index(quote)))
+                start = text.index(quote)
+                # Keep purpose text adjacent to its own heading. Score the compact
+                # heading + stack so lengthy descriptions do not dilute retrieval.
+                end = start + len(quote)
+                if kind in {"overview", "projects"}:
+                    goal = re.match(
+                        r"\s*◦?\s*(?:goal|purpose|objective):\s*[^◦•]{1,320}?[.!?](?=\s|$)",
+                        text[end : end + 360],
+                        re.IGNORECASE,
+                    )
+                    if goal:
+                        end += goal.end()
+                candidates.setdefault(quote, (chunk, chunk.start + start, text[start:end]))
             if len(candidates) >= 16:
                 break
         if len(candidates) >= 16:
             break
     if not candidates:
         return []
+    if kind == "stack":
+        # Prefer a full project name over a longer name containing it.
+        exact = {
+            q: value
+            for q, value in candidates.items()
+            if set(terms(re.split(r"\s+[–—|-]\s+|\n", q, maxsplit=1)[0])) == anchors
+        }
+        if exact:
+            candidates = exact
     scores = engine.embed_passages(list(candidates)) @ vector
     hits = []
-    for (quote, (chunk, start)), score in zip(candidates.items(), scores, strict=True):
+    for (chunk, start, quote), score in zip(candidates.values(), scores, strict=True):
         if score >= threshold:
             span = chunk.model_copy(
                 update={"text": quote, "start": start, "chunk_id": f"{chunk.passage_id}:{start}"}
             )
             hits.append(Hit(chunk=span, score=float(score)))
     return sorted(hits, key=lambda hit: hit.score, reverse=True)[:k]
+
+
+def complete_sentences(hits, chunks):
+    """Extend cut sentences within one upload. Never bridge missing offsets or files."""
+    for first, text in documents(chunks):
+        for hit in hits:
+            chunk = hit.chunk
+            if chunk.passage_id != first.passage_id:
+                continue
+            start = chunk.start - first.start
+            end = start + len(chunk.text)
+            if start < 0 or end > len(text):
+                continue
+            before = text[max(0, start - 400) : start]
+            after = text[end : end + 400]
+            if start and not re.search(r"[.!?।。]\s*$|\n\s*$", before):
+                boundaries = list(re.finditer(r"[.!?।。]\s+|\n+", before))
+                if boundaries:
+                    start -= len(before) - boundaries[-1].end()
+                elif len(before) < 400:
+                    start = 0
+            if after and not re.search(r"[.!?।。]$", chunk.text) and not after.startswith("\n"):
+                stop = re.search(r"[.!?।。](?=\s|$)|\n", after)
+                if stop:
+                    end += stop.end()
+                elif len(after) < 400:
+                    end += len(after)
+            if len(text[start:end]) <= 1200 and text[start:end] != chunk.text:
+                hit.chunk = chunk.model_copy(
+                    update={"text": text[start:end].strip(), "start": first.start + start}
+                )
+    return hits

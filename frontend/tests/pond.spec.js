@@ -61,7 +61,7 @@ test("silence stays calm, audio onset makes one splash and cancel releases the m
   expect(await page.evaluate(() => window.track.readyState)).toBe("ended");
 });
 
-test("reduced motion freezes the pond until play, then taps can make ripples without a mic", async ({
+test("reduced motion freezes the pond until motion is enabled, then taps can make ripples without a mic", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -71,10 +71,12 @@ test("reduced motion freezes the pond until play, then taps can make ripples wit
   await expect(water).toHaveAttribute("aria-disabled", "true");
   await page.mouse.click(54, 380);
   await expect(water).not.toHaveAttribute("data-rippling");
-  await page.getByLabel("Play pond animation").click();
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect(page.locator(".pond")).toHaveAttribute("aria-disabled", "false");
   await page.mouse.click(54, 380);
   await expect(water).toHaveAttribute("data-rippling");
-  await page.getByLabel("Pause pond animation").click();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(page.locator(".pond")).toHaveAttribute("aria-disabled", "true");
   await expect(water).not.toHaveAttribute("data-rippling");
   await expect(page.getByLabel("Start recording")).toBeEnabled();
 });
@@ -120,7 +122,8 @@ test("hover creates a wake with WebGL disabled and leaves the controls in place"
   await expect(pond).toHaveAttribute("data-rippling");
   await expect(page.locator(".water-layer")).toBeHidden();
   expect(await mic.boundingBox()).toEqual(before);
-  await page.getByLabel("Pause pond animation").click();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(page.locator(".pond")).toHaveAttribute("aria-disabled", "true");
   await page.mouse.move(100, 240, { steps: 4 });
   await expect(pond).not.toHaveAttribute("data-rippling");
 });
@@ -176,9 +179,17 @@ test.describe("flowers above the water", () => {
     await dry(1633, 733);
     await page.mouse.click(256, 781);
     await expect(pond).toHaveAttribute("data-rippling");
-    await page.getByLabel("Pause pond animation").click();
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await expect(page.locator(".pond")).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.getByLabel("Play pond animation").click();
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await expect(page.locator(".pond")).toHaveAttribute(
+      "aria-disabled",
+      "false",
+    );
     await dry(27, 135);
     await dry(363, 769);
     await page.touchscreen.tap(340, 714);

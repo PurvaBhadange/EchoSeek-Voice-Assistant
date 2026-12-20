@@ -25,7 +25,7 @@ jobs:
         working-directory: frontend
       - name: Check the UI against the real local search API
         run: |
-          export HF_HUB_OFFLINE=1
+          export HF_HUB_OFFLINE=1 REQUESTS_PER_MINUTE=240
           python -m uvicorn app.main:app --app-dir backend --port 8765 &
           cd frontend
           API_PROXY_TARGET=http://127.0.0.1:8765 npm run dev -- --host 127.0.0.1 &
