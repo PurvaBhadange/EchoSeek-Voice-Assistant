@@ -1,5 +1,8 @@
 import { test, expect } from "@playwright/test";
-import sample from "../../data/sample/demo.json";
+import { readFileSync } from "node:fs";
+const sample = JSON.parse(
+  readFileSync(new URL("../../data/sample/demo.json", import.meta.url), "utf8"),
+);
 
 test("dictation accumulates earlier results and stops before review", async ({
   page,
