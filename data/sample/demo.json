@@ -808,5 +808,23 @@
     "source": "ISRO",
     "url": "https://www.isro.gov.in/SatelliteNavigationServices.html",
     "query": "नाविक प्रणाली क्या है और कहाँ काम करती है?"
+  },
+  {
+    "id": "p146",
+    "title": "Machine learning",
+    "text": "Machine learning (ML) is a branch of artificial intelligence in which models learn patterns from examples to make predictions about new data. For example, a spam filter learns from messages labeled as spam or legitimate and uses those patterns to classify new email.",
+    "language": "en",
+    "source": "Google",
+    "url": "https://developers.google.com/machine-learning/intro-to-ml/what-is-ml",
+    "query": "What is machine learning?"
+  },
+  {
+    "id": "p146-hi",
+    "title": "मशीन लर्निंग",
+    "text": "मशीन लर्निंग कृत्रिम बुद्धिमत्ता की एक शाखा है। इसमें मॉडल उदाहरणों से पैटर्न सीखते हैं और नए डेटा पर अनुमान लगाते हैं। जैसे, स्पैम फ़िल्टर पहले से चिह्नित ईमेल से सीखकर नए संदेशों को वर्गीकृत करता है।",
+    "language": "hi",
+    "source": "Google",
+    "url": "https://developers.google.com/machine-learning/intro-to-ml/what-is-ml",
+    "query": "मशीन लर्निंग क्या है?"
   }
 ]

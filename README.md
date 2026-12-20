@@ -2,7 +2,7 @@
 
 Ask questions by text or voice, inspect the passages behind each match and add your own documents. EchoSeek runs multilingual E5 and FAISS on the API server. The browser starts in direct excerpt mode. Gemini summaries and Sarvam transcription are optional.
 
-**Scope** — This configuration targets a single server for a trusted group. The [bundled library](data/sample/README.md) contains 90 source-linked passages covering 45 topics in English and Hindi. The [MSMARCO-XI importer](#use-msmarco-xi) loads a separate, genuine validation subset. Search works across languages, but direct excerpts always retain their source language.
+**Scope** — This configuration targets a single server for a trusted group. The [bundled library](data/sample/README.md) contains 92 source-linked passages covering 46 topics in English and Hindi. The [MSMARCO-XI importer](#use-msmarco-xi) loads a separate, genuine validation subset. Search works across languages, but direct excerpts always retain their source language.
 
 ## Run locally
 

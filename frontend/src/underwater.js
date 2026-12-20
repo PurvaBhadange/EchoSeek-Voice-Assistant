@@ -1,3 +1,4 @@
+import { reefSize } from "./feeding";
 import { shaftLight, waterCeiling } from "./sunlight";
 import { makeSchool } from "./currents";
 
@@ -186,10 +187,7 @@ export function createDive(canvas, beforeFrame) {
   function drawReef(bottom) {
     if (!reef.naturalWidth) return;
     const half = reef.naturalWidth / 2;
-    const space = mobile
-      ? Math.min(width * 0.29, Math.max(0, (width - 180) / 2))
-      : width * 0.158;
-    const size = Math.min(space, height * 0.34);
+    const size = reefSize(width, height, mobile);
     if (!size || bottom - size > height) return;
     c.save();
     c.globalAlpha = mobile ? 1 : 0.84;
@@ -233,7 +231,7 @@ export function createDive(canvas, beforeFrame) {
     const floor = oy + mapHeight - 0.42 * height;
     if (floor < height) glints(c, t, width, height, floor);
     shoals(t);
-    school.draw(c, width, height, mobile, camera, dt);
+    school.draw(c, width, height, mobile, camera, dt, oy + mapHeight);
     suspended(t);
     illumination.setTransform(
       haze.width / width,

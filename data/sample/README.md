@@ -1,6 +1,6 @@
 # EchoSeek bilingual sample library
 
-The default [JSON collection](demo.json) contains 45 topics with one English and one Hindi passage each. Every record has an example question, a publisher and an HTTPS link to the supporting reference. These are original summaries. The Hindi versions are written for this library and do not represent translations published by the cited organizations.
+The default [JSON collection](demo.json) contains 46 topics with one English and one Hindi passage each. Every record has an example question, a publisher and an HTTPS link to the supporting reference. These are original summaries. The Hindi versions are written for this library and do not represent translations published by the cited organizations.
 
 | Passage IDs | Topics |
 | --- | --- |
@@ -10,6 +10,7 @@ The default [JSON collection](demo.json) contains 45 topics with one English and
 | p126–p134 | Goa and India, including the 2011 census count |
 | p135–p139 | UNESCO sites in India |
 | p140–p145 | ISRO, lunar and planetary missions, satellite navigation |
+| p146 | Machine learning and spam classification |
 
 ## Reading a result
 

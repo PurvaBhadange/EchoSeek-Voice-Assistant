@@ -1,3 +1,4 @@
+import { graze, reefSize } from "./feeding";
 import { elevation, makeSwimmers } from "./swimmers";
 const { cos, sin } = Math;
 const clamp = (x) => Math.min(1, Math.max(0, x));
@@ -41,7 +42,7 @@ export function makeSchool() {
       pointerY = y;
       disturbance = 1;
     },
-    draw(c, width, height, mobile, camera, dt) {
+    draw(c, width, height, mobile, camera, dt, bottom) {
       disturbance = Math.max(0, disturbance - dt * 2);
       for (const f of fish) {
         const { depth, x, y, size, dir } = f;
@@ -64,7 +65,7 @@ export function makeSchool() {
         const pz = -length * reach * cos(phase);
         const py = cy + pz * sin(elevation) + f.altitude * length;
         const d = disturbance
-          ? Math.hypot(pointerX - px, pointerY - py)
+          ? Math.hypot(pointerX - (f.headX ?? px), pointerY - (f.headY ?? py))
           : Infinity;
         const close =
           disturbance && d < length * 0.66 + 55
@@ -73,6 +74,21 @@ export function makeSchool() {
         f.boost +=
           (close - f.boost) *
           (1 - Math.exp(-dt * (close > f.boost ? 11 : 1.7)));
+        if (depth === 3) {
+          if (bottom - height < length * 2 + height * 0.34) {
+            graze(
+              c,
+              swim,
+              f,
+              width,
+              bottom,
+              reefSize(width, height, mobile),
+              length,
+              dt,
+            );
+          }
+          continue;
+        }
         // Burst forward and bank away from a hand. Never translate tail-first.
         const speed = f.rate * (1 + 0.26 * sin(f.beat * 0.32) + f.boost * 3.2);
         f.phase += dir * speed * dt;

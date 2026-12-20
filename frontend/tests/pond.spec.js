@@ -185,3 +185,43 @@ test.describe("flowers above the water", () => {
     await expect(pond).toHaveAttribute("data-rippling");
   });
 });
+
+test("both bottom koi feed in separate bursts and leave the plants", async () => {
+  const { graze, reefSize } = await import("../src/feeding.js");
+  for (const dir of [1, -1]) {
+    const f = { dir, boost: 0, beat: 0 };
+    const ctx = {
+      save() {},
+      restore() {},
+      beginPath() {},
+      arc() {},
+      ellipse() {},
+      fill() {},
+    };
+    let feeding = false,
+      bites = 0,
+      departed = false;
+    for (let i = 0; i < 900; i++) {
+      graze(
+        ctx,
+        () => {},
+        f,
+        1600,
+        900,
+        reefSize(1600, 900, false),
+        190,
+        1 / 60,
+      );
+      if (f.bite > 0.85 && !feeding) {
+        expect(f.contact.weight).toBe(1);
+        expect(f.contact.y).toBeGreaterThan(750);
+        expect(dir === 1 ? f.contact.x : 1600 - f.contact.x).toBeLessThan(130);
+        bites++;
+      }
+      feeding = f.bite > 0.85;
+      if (bites && f.contact.weight === 0) departed = true;
+    }
+    expect(bites).toBeGreaterThanOrEqual(2);
+    expect(departed).toBe(true);
+  }
+});

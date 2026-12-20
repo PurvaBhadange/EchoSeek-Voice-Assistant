@@ -249,7 +249,7 @@ export function makeSwimmers() {
         );
       }
     }
-    const gape = 0.66 + 0.35 * sin(beat * 0.88);
+    const gape = (f.bite || 0) * 1.8 + 0.66 + 0.35 * sin(beat * 0.88);
     grid(
       3,
       16,
@@ -259,6 +259,17 @@ export function makeSwimmers() {
       },
       0x592e20,
     );
+    if (f.contact) {
+      // Pin the lips, not the body centre, while fins and tail keep moving.
+      const nose = bones[0],
+        target = f.contact;
+      const dx = (nose.x * length) / 100;
+      const dy = ((nose.z * down - (nose.h - 3) * up) * length) / 100;
+      x += (target.x - x - dx) * target.weight;
+      y += (target.y - y - dy) * target.weight;
+      f.headX = x + dx;
+      f.headY = y + dy;
+    }
     model.draw(c, x, y, length);
   };
 }
