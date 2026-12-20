@@ -16,7 +16,7 @@ class Answer(BaseModel):
     citations: list[Citation] = Field(max_length=10)
 
 
-async def generate(client, settings, query, hits):
+async def generate(client, settings, query, hits, *, ollama=False):
     documents = [{"chunk_id": hit.chunk.chunk_id, "text": hit.chunk.text} for hit in hits]
     instructions = (
         "Answer the question briefly in its original language using only the supplied passages. "
@@ -25,6 +25,13 @@ async def generate(client, settings, query, hits):
         "Support every claim with an exact verbatim quote from the corresponding passage, at least 8 characters. "
         "If the sources cannot answer the question, return an empty answer and empty citations."
     )
+    if ollama:
+        payload = json.dumps({"question": query, "passages": documents}, ensure_ascii=False)
+        raw = await chat(client, settings, instructions, payload, schema=Answer.model_json_schema())
+        try:
+            return Answer.model_validate_json(raw)
+        except ValueError:
+            raise ProviderError from None
     result = await post(
         client,
         f"https://generativelanguage.googleapis.com/v1beta/models/{settings.gemini_model}:generateContent",
@@ -50,4 +57,44 @@ async def generate(client, settings, query, hits):
         parts = result["candidates"][0]["content"]["parts"]
         return Answer.model_validate_json("".join(p["text"] for p in parts if not p.get("thought")))
     except (KeyError, IndexError, ValueError, TypeError, AttributeError):
+        raise ProviderError from None
+
+
+async def general_answer(client, settings, query):
+    return await chat(
+        client,
+        settings,
+        "Answer briefly in the question's language. You cannot see the user's documents. State uncertainty and do not invent citations.",
+        query,
+    )
+
+
+async def chat(client, settings, instructions, query, schema=None):
+    """Stateless Ollama call to the operator's private model server."""
+    import httpx
+
+    try:
+        response = await client.post(
+            settings.ollama_url.rstrip("/") + "/api/chat",
+            timeout=httpx.Timeout(50, connect=4),
+            json={
+                "model": settings.ollama_model,
+                "stream": False,
+                **({"format": schema} if schema else {}),
+                "messages": [
+                    {
+                        "role": "system",
+                        "content": instructions,
+                    },
+                    {"role": "user", "content": query},
+                ],
+                "options": {"temperature": 0.2, "num_predict": 384},
+            },
+        )
+        response.raise_for_status()
+        answer = response.json()["message"]["content"].strip()
+        if not answer:
+            raise ProviderError
+        return answer
+    except (httpx.HTTPError, KeyError, ValueError, TypeError, AttributeError):
         raise ProviderError from None

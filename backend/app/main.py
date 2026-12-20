@@ -75,6 +75,21 @@ def create_app(settings=None, engine=None, transport=None):
             if not re.fullmatch("[0-9a-f]{64}", token):
                 return reject(401, "A random 32-byte workspace token is required")
             request.state.owner = sha256(token.encode()).hexdigest()
+            if cfg.user_keys:
+                # Map authenticated credentials to a stable account. A client cannot
+                # select another user's account by substituting a workspace token.
+                auth = request.headers.get("authorization", "").encode()
+                account = next(
+                    (
+                        name
+                        for name, key in cfg.user_keys.items()
+                        if compare_digest(auth, ("Bearer " + key.get_secret_value()).encode())
+                    ),
+                    None,
+                )
+                if account is None:
+                    return reject(401, "Enter your personal access key")
+                request.state.owner = "account:" + sha256(account.encode()).hexdigest()
             if request.method == "POST":
                 # Bound actual bytes before multipart decoding, including chunked requests.
                 limit = 5 * 1024**2 if request.url.path.endswith("/ingest") else 1024**2
@@ -106,7 +121,13 @@ def create_app(settings=None, engine=None, transport=None):
                 "status": "ready" if ready else "empty",
                 "embedding_model": MODEL,
                 "revision": REVISION,
-                "requires_key": bool(cfg.access_key),
+                "requires_key": bool(cfg.access_key or cfg.user_keys),
+                "web_hosts": cfg.web_hosts,
+                "personal_keys": bool(cfg.user_keys),
+                "document_model": cfg.ollama_model
+                if cfg.ollama_url and cfg.ollama_summaries
+                else None,
+                "general_model": cfg.ollama_model if cfg.ollama_url else None,
                 "gemini_model": cfg.gemini_model if cfg.gemini_api_key else None,
                 "whisper_model": WHISPER_MODEL
                 if getattr(request.app.state, "whisper", None)

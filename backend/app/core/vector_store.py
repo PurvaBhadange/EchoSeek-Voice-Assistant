@@ -9,12 +9,8 @@ import faiss
 import numpy as np
 from app.core.chunker import Chunk, Document, split_document
 from app.core.embedding import DIM
-from pydantic import BaseModel, TypeAdapter
-
-
-class Hit(BaseModel):
-    chunk: Chunk
-    score: float
+from app.core.hybrid import Hit, Keywords, hybrid_search
+from pydantic import TypeAdapter
 
 
 def read_corpus(path):
@@ -31,6 +27,7 @@ class Index:
         ):
             raise ValueError("Invalid vector count, dimension or normalization")
         self.chunks = chunks
+        self.keywords = Keywords(chunks)
         self.index = faiss.IndexFlatIP(DIM)
         self.index.add(np.ascontiguousarray(matrix, dtype=np.float32))
 
@@ -128,9 +125,9 @@ class Store:
             )
         return len(chunks)
 
-    def search(self, owner, vector, k, threshold, document_id=None):
+    def search(self, owner, vector, k, threshold, document_id=None, query=None):
         # A selected upload replaces the shared library for this request.
-        hits = self.base.search(vector, k, threshold) if self.base and document_id is None else []
+        indexes = [self.base] if self.base and document_id is None else []
         with self.db() as db:
             rows = db.execute(
                 """SELECT metadata,vector FROM chunks JOIN documents ON documents.id=chunks.doc
@@ -144,7 +141,10 @@ class Store:
                 [Chunk.model_validate_json(m) for m, _ in rows],
                 np.stack([np.frombuffer(v, dtype="<f4") for _, v in rows]),
             )
-            hits.extend(private.search(vector, k, threshold))
+            indexes.append(private)
+        if query:
+            return hybrid_search(indexes, query, vector, k, threshold)
+        hits = [h for index in indexes for h in index.search(vector, k, threshold)]
         return sorted(hits, key=lambda hit: hit.score, reverse=True)[:k]
 
     def documents(self, owner):

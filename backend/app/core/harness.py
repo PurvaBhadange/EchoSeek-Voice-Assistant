@@ -6,7 +6,8 @@ from time import perf_counter
 from uuid import uuid4
 
 from app.core.guardrails import AMBIGUOUS, BLOCKED, source, validated_sources
-from app.services.llm_service import generate
+from app.core.hybrid import excerpt
+from app.services.llm_service import general_answer, generate
 from app.services.providers import ProviderError
 from starlette.concurrency import run_in_threadpool
 
@@ -28,7 +29,9 @@ class Pipeline:
         v = await run_in_threadpool(self.store.engine.embed_query, query)
         latency["embedding_ms"] = elapsed(start)
         start = perf_counter()
-        hits = await run_in_threadpool(self.store.search, owner, v, k, threshold, document_id)
+        hits = await run_in_threadpool(
+            self.store.search, owner, v, k, threshold, document_id, query
+        )
         latency["vector_search_ms"] = elapsed(start)
         return hits
 
@@ -43,6 +46,7 @@ class Pipeline:
         stt_ms=None,
         use_gemini=False,
         document_id=None,
+        answer_mode="documents",
     ):
         latency = {"stt_ms": stt_ms, "embedding_ms": None, "vector_search_ms": None, "llm_ms": None}
         result = {
@@ -60,6 +64,12 @@ class Pipeline:
             result.update(
                 answer="Please ask a question about the indexed material.", mode="blocked"
             )
+        elif answer_mode == "general":
+            # No retrieval, document context, external fallback or prior messages.
+            began = perf_counter()
+            answer = await general_answer(self.client, self.settings, query)
+            result.update(mode="general", answer=answer, model=self.settings.ollama_model)
+            latency["llm_ms"] = elapsed(began)
         elif AMBIGUOUS.fullmatch(query):
             result.update(answer="Which person, place or topic do you mean?", mode="clarify")
         else:
@@ -76,11 +86,16 @@ class Pipeline:
         return result
 
     async def respond(self, result, hits, use_gemini):
-        if use_gemini and self.settings.gemini_api_key:
+        ollama = bool(
+            self.settings.ollama_url and self.settings.ollama_summaries and not use_gemini
+        )
+        if ollama or (use_gemini and self.settings.gemini_api_key):
             start = perf_counter()
             try:
-                async with asyncio.timeout(25):
-                    output = await generate(self.client, self.settings, result["query"], hits)
+                async with asyncio.timeout(50 if ollama else 25):
+                    output = await generate(
+                        self.client, self.settings, result["query"], hits, ollama=ollama
+                    )
                 if not output.answer:
                     return
                 sources = validated_sources(output, hits)
@@ -89,7 +104,7 @@ class Pipeline:
                     exact = any(output.answer == s["quote"] for s in sources)
                     result.update(
                         answer=output.answer,
-                        model=self.settings.gemini_model,
+                        model=self.settings.ollama_model if ollama else self.settings.gemini_model,
                         sources=sources,
                         is_grounded=exact,
                         mode="extract" if exact else "summary",
@@ -103,9 +118,10 @@ class Pipeline:
             finally:
                 result["latency"]["llm_ms"] = elapsed(start)
         top = hits[0]
+        quote = excerpt(top.chunk, result["query"])
         result.update(
-            answer=top.chunk.text,
+            answer=quote,
             mode="extract",
             is_grounded=True,
-            sources=[source(top, top.chunk.text)],
+            sources=[source(top, quote)],
         )

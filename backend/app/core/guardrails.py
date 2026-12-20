@@ -32,5 +32,6 @@ def source(hit, quote):
         "quote": quote,
         "url": str(c.url) if c.url else None,
         "score": round(hit.score, 4),
+        "keyword_rank": hit.keyword_rank,
         "language": c.language,
     }

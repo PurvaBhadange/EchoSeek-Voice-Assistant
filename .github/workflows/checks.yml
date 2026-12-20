@@ -31,3 +31,26 @@ jobs:
           API_PROXY_TARGET=http://127.0.0.1:8765 npm run dev -- --host 127.0.0.1 &
           curl --fail --retry 30 --retry-all-errors --retry-delay 2 http://127.0.0.1:5173/api/health
           npm test
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify Compose and build the production API
+        run: |
+          docker compose --env-file .env.example config -q
+          docker build -t echoseek:check .
+      - name: Start the API and check the sample index as the image user
+        run: |
+          docker run --rm -i -e ACCESS_KEY="$(openssl rand -hex 32)" -e WHISPER_ENABLED=false echoseek:check python - <<'PY'
+          import os
+          from fastapi.testclient import TestClient
+          from app.main import app
+
+          assert os.getuid() != 0
+          with TestClient(app) as client:
+              response = client.get("/api/health")
+              assert response.status_code == 200, response.text
+              assert response.json()["passages"] > 0
+              assert response.json()["requires_key"]
+          PY

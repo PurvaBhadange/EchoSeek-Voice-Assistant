@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { BookOpen, Volume2, Square, ExternalLink } from "lucide-react";
 
 const modes = {
+  general: "General AI · no document evidence",
   extract: "Matching passage",
   summary: "AI summary · check the excerpts",
   no_evidence: "Insufficient evidence",
@@ -13,7 +14,10 @@ export function Source({ hit }) {
     <div className="source">
       <div className="row">
         <strong>{hit.title}</strong>
-        <span className="tag">Similarity {hit.score.toFixed(3)}</span>
+        <span className="tag">
+          Similarity {hit.score.toFixed(3)}
+          {hit.keyword_rank ? " · Keyword #" + hit.keyword_rank : ""}
+        </span>
       </div>
       <blockquote dir="auto">{hit.quote}</blockquote>
       <small>
@@ -34,7 +38,7 @@ function Timings({ item }) {
   const stages = [
     ["Sarvam transcription", latency.stt_ms],
     ["Embedding", latency.embedding_ms],
-    ["Vector search", latency.vector_search_ms],
+    ["Hybrid search", latency.vector_search_ms],
     ["Generation", latency.llm_ms],
   ];
   return (

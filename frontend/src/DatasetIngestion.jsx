@@ -9,13 +9,14 @@ import {
   BookOpen,
 } from "lucide-react";
 import { api } from "./apiConfig";
-export default function DatasetIngestion({ onAsk, onChange }) {
+export default function DatasetIngestion({ onAsk, onChange, webHosts }) {
   const [data, setData] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [added, setAdded] = useState(null);
   const [file, setFile] = useState(null);
+  const [fetchPage, setFetchPage] = useState(false);
   const [text, setText] = useState("");
   async function load(signal) {
     try {
@@ -40,6 +41,7 @@ export default function DatasetIngestion({ onAsk, onChange }) {
       setError("Choose a file up to 4 MB.");
       return;
     }
+    setFetchPage(false);
     setFile(f);
     setText("");
     setError("");
@@ -49,6 +51,7 @@ export default function DatasetIngestion({ onAsk, onChange }) {
     const form = e.currentTarget;
     const body = new FormData(form);
     if (file) body.set("file", file);
+    else if (fetchPage) body.set("fetch_page", "true");
     else body.set("text", text);
     if (!body.get("source_url")) body.delete("source_url");
     setBusy(true);
@@ -62,6 +65,7 @@ export default function DatasetIngestion({ onAsk, onChange }) {
       onChange();
       setFile(null);
       setText("");
+      setFetchPage(false);
       form.reset();
       await load();
     } catch (e) {
@@ -115,7 +119,7 @@ export default function DatasetIngestion({ onAsk, onChange }) {
             <input
               aria-label="Choose file"
               type="file"
-              accept=".pdf,.docx,.txt,.md,.xlsx,.csv,.tsv,.json"
+              accept=".pdf,.docx,.txt,.md,.xlsx,.csv,.tsv,.json,.srt,.vtt,.wav,.jpg,.jpeg,.png"
               onChange={(e) => {
                 choose(e.target.files[0]);
                 e.target.value = "";
@@ -123,14 +127,39 @@ export default function DatasetIngestion({ onAsk, onChange }) {
             />
           </label>
           <small>
-            PDF, DOCX, TXT, MD, XLSX, CSV, TSV or JSON · up to 4 MB and 100,000
-            characters. Use text-based files.
+            Documents, spreadsheets, JSON, PNG, JPG, YouTube captions (SRT/VTT)
+            or WAV · 4 MB and 100,000 characters. Up to 3 scanned pages with
+            OCR.
           </small>
+          {file?.name.toLowerCase().endsWith(".wav") && (
+            <label>
+              WAV · mono, 16 kHz, 16-bit PCM, up to 30 seconds
+              <select name="language" aria-label="Audio language">
+                {["en", "hi", "ta", "te", "mr", "bn"].map((tag) => (
+                  <option key={tag} value={tag + "-IN"}>
+                    {new Intl.DisplayNames(["en"], { type: "language" }).of(
+                      tag,
+                    )}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {!file && webHosts.length > 0 && (
+            <label>
+              <input
+                type="checkbox"
+                checked={fetchPage}
+                onChange={(e) => setFetchPage(e.target.checked)}
+              />{" "}
+              Import a web page from {webHosts.join(", ")}
+            </label>
+          )}
           {file ? (
             <button type="button" onClick={() => setFile(null)}>
               Remove selected file
             </button>
-          ) : (
+          ) : fetchPage ? null : (
             <label>
               Or paste text
               <textarea
@@ -152,12 +181,17 @@ export default function DatasetIngestion({ onAsk, onChange }) {
               />
             </label>
             <label>
-              Source URL (optional)
-              <input type="url" name="source_url" placeholder="https://…" />
+              {fetchPage ? "Page URL" : "Source URL (optional)"}
+              <input
+                type="url"
+                required={fetchPage}
+                name="source_url"
+                placeholder="https://…"
+              />
             </label>
           </div>
           <button
-            disabled={busy || (!file && !text.trim())}
+            disabled={busy || (!file && !fetchPage && !text.trim())}
             className="primary"
           >
             <Plus />

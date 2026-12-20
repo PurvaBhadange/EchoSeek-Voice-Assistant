@@ -41,7 +41,7 @@ export default function VectorExplorer({ options, revision }) {
       </h2>
       <p>
         Find related passages across your files and the shared library. Compare
-        them by similarity.
+        them by meaning and exact keywords.
       </p>
       <form className="stack finder" onSubmit={search}>
         <div className="question">
@@ -97,6 +97,12 @@ export default function VectorExplorer({ options, revision }) {
             {result.total_hits} {result.total_hits === 1 ? "match" : "matches"}{" "}
             for “{result.query}”
           </h3>
+          {!result.hits.length && (
+            <p>
+              Try a more specific term, lower the minimum similarity or add a
+              source in Library.
+            </p>
+          )}
           {result.hits.map((h) => (
             <Source key={h.chunk_id} hit={h} />
           ))}

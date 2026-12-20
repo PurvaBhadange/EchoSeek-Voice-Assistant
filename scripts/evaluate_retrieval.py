@@ -42,7 +42,7 @@ def evaluate(store, cases):
     results = []
     for query, expected in cases.items():
         vector = store.engine.embed_query(query)
-        hits = store.search("evaluation", vector, cfg.top_k, cfg.score_threshold)
+        hits = store.search("evaluation", vector, cfg.top_k, cfg.score_threshold, query=query)
         returned = [h.chunk.passage_id for h in hits]
         if expected:
             ranks.append(next((i for i, pid in enumerate(returned, 1) if pid in expected), 0))

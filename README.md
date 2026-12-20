@@ -1,6 +1,6 @@
 # EchoSeek
 
-Ask questions by text or voice, inspect the passages behind each match and add your own documents. EchoSeek runs multilingual E5 and FAISS on the API server. The browser starts in direct excerpt mode. Gemini summaries and Sarvam transcription are optional.
+Ask questions by text or voice, inspect the passages behind each match and add your own documents. EchoSeek combines semantic search with keyword ranking on a Python server. **Documents only** starts with direct excerpts. **General AI** uses a separately configured Ollama model without access to the library. The [backend guide](docs/architecture.md) explains the choices and a server setup without paid APIs.
 
 **Scope** — This configuration targets a single server for a trusted group. The [bundled library](data/sample/README.md) contains 92 source-linked passages covering 46 topics in English and Hindi. The [MSMARCO-XI importer](#use-msmarco-xi) loads a separate, genuine validation subset. Search works across languages, but direct excerpts always retain their source language.
 
@@ -31,13 +31,25 @@ For a first search without uploading a document, choose a question from **Try th
 Try “Where is Goa located in India?” and “गोवा भारत के किस तट पर स्थित है?” Both should retrieve the geography of Goa in the language of the question. Try “What is the population of Tokyo?” to check the insufficient-evidence response on the demo collection.
 
 - **Ask** defaults to EchoSeek dictation when recording and Whisper are available. Tap the mic, speak for up to 30 seconds, then tap Stop. The server transcribes the audio with Whisper without sending it to a third-party speech API. Review the text and press the arrow to search. You can also type, select Browser dictation or choose Sarvam if configured. Browser speech support and voices depend on the device. Microphone access requires HTTPS or localhost. The selected browser may send audio to its speech service.
-- **Explore** shows raw cosine similarity. Adjusting its threshold only affects exploration. The API enforces an independent minimum for answers.
-- **Library** supports pasted text, UTF-8 TXT, MD, JSON, CSV, TSV, text-based PDF, DOCX and XLSX. Each upload is limited to 4 MiB in the UI, 100,000 extracted characters and 256 chunks. Each workspace can store 1,000 chunks. Scanned documents need OCR first.
+- **Explore** shows cosine similarity and the keyword rank when available. Combined ranking determines the order. Adjusting its threshold only affects exploration. The API enforces an independent minimum for answers.
+- **Library** supports pasted text, UTF-8 TXT, MD, JSON, CSV, TSV, text-based PDF, DOCX and XLSX. Each upload is limited to 4 MiB in the UI, 100,000 extracted characters and 256 chunks. Each workspace can store 1,000 chunks. PNG, JPEG and up to three image-only PDF pages per upload use Tesseract and Poppler (included in Docker). Upload YouTube captions as VTT/SRT, or paste a transcript. WAV notes use Whisper and must be mono 16 kHz, 16-bit PCM, up to 30 seconds. Use the optional source URL to credit the original. To fetch an approved page instead, select the import checkbox.
 - **History** holds up to 50 recent questions and results per workspace. Deleting a document does not erase previous answers. Clear history separately.
 
 ### If browser dictation stops with a network error
 
 The browser's speech service may be unreachable even when the microphone works. When available, EchoSeek selects server dictation for the next recording. Any partial transcript remains editable. Tap the mic again to make a new recording. If EchoSeek dictation is missing, check for a non-empty `whisper_model` in `/api/health`, confirm HTTPS or localhost and check that the browser supports MediaRecorder.
+
+### Use an existing Ollama installation on Windows
+
+Run `ollama list` in PowerShell. For a local development session with an already installed Qwen 3B model, run the following in the activated Python environment at the repository root.
+
+```powershell
+$env:OLLAMA_URL = "http://127.0.0.1:11434"
+$env:OLLAMA_MODEL = "qwen2.5:3b"
+python scripts/start_dev.py
+```
+
+Open **Settings → Answer mode**. Ask the same question in each mode and compare the source labels. If the model is offline, document search still works. This local override is optional. The server configuration uses its own model and storage.
 
 ## Configure providers
 
@@ -45,12 +57,16 @@ Copy [.env.example](.env.example) to `.env` at the repository root and restart t
 
 | Setting | Behavior |
 | --- | --- |
+| `USER_KEYS` | JSON map from stable account IDs to individual random keys. Leave `ACCESS_KEY` blank when using personal keys. |
+| `OLLAMA_URL`, `OLLAMA_MODEL` | Private Ollama base URL and model tag. Default model is `qwen2.5:1.5b`. An empty URL disables General AI. |
+| `OLLAMA_SUMMARIES` | Set true to send retrieved passages and the question to that Ollama server for document summaries. Defaults to false. |
+| `WEB_HOSTS` | Trusted public hostnames such as `["docs.python.org"]`. Empty by default. |
 | `WHISPER_ENABLED` | Defaults to true. Set false to skip loading the server speech model on resource-limited hosts. No API key is needed. |
 | `SARVAM_API_KEY` | Enables Sarvam on supported devices. Selecting it and stopping the recording sends up to 30 seconds of mono PCM WAV for transcription. |
 | `GEMINI_API_KEY` and `GEMINI_MODEL` | Enable the Gemini switch in Settings. When enabled, questions and matching excerpts are sent to Google. Choose a model available to your account. |
 | `TOP_K` and `SCORE_THRESHOLD` | Default to 3 and 0.80. Tune with labelled examples for your own corpus. |
 | `CORPUS` and `DATA_DIR` | Shared JSON document list and persistent SQLite directory. Relative paths resolve from the project root. |
-| `ENVIRONMENT`, `ACCESS_KEY` and `CORS_ORIGINS` | Production requires a server key of at least 32 characters and explicit frontend origins. |
+| `ENVIRONMENT`, `ACCESS_KEY` and `CORS_ORIGINS` | Production requires personal keys or one shared server key and explicit frontend origins. |
 
 A direct match is a verbatim passage, which may only partially answer a question. Generated summaries include quotes checked against retrieved chunk IDs. The quotes establish provenance. They do not prove that a summary is correct. If provider output is invalid, EchoSeek labels the fallback and shows an excerpt. If no passage meets the threshold, the system skips Gemini. Common incomplete questions prompt clarification.
 
@@ -89,7 +105,7 @@ Browser tests simulate speech errors, transcribe a synthetic recording through t
 
 ## API and deployment
 
-See [FastAPI documentation](http://localhost:8000/docs) and [deployment notes](docs/architecture.md). The public readiness endpoint is `GET /api/health`. Every `/api/v1/` request requires `X-Workspace-Token`, a random 32-byte value encoded as 64 lowercase hex characters. Keep it private and reuse it only within the same workspace. When a server key is configured, also send `Authorization: Bearer <ACCESS_KEY>`.
+See [FastAPI documentation](http://localhost:8000/docs) and [deployment notes](docs/architecture.md). The public readiness endpoint is `GET /api/health`. Every `/api/v1/` request requires `X-Workspace-Token`, a random 32-byte value encoded as 64 lowercase hex characters. Keep it private and reuse it only within the same workspace. When authentication is configured, also send `Authorization: Bearer <personal-or-server-key>`. In personal mode the authenticated account determines ownership across browsers.
 
 ```python
 import secrets

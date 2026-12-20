@@ -462,3 +462,44 @@ test("Explore refracts the surface and shifts the light below it at rest", async
     .poll(() => water.evaluate((c) => Number(c.dataset.depth)))
     .toBeCloseTo(1, 2);
 });
+
+test("general answers are explicit and visibly separate from document answers", async ({
+  page,
+}) => {
+  await page.route("**/api/health", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      json: { ...(await response.json()), general_model: "test-model" },
+    });
+  });
+  await page.route("**/api/v1/query", async (route) => {
+    const body = route.request().postDataJSON();
+    expect(body.answer_mode).toBe("general");
+    expect(body.document_id).toBeUndefined();
+    expect(body.use_gemini).toBe(false);
+    await route.fulfill({
+      json: {
+        query: body.query,
+        answer: "Example response",
+        mode: "general",
+        sources: [],
+        latency: { total_ms: 10 },
+      },
+    });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Settings" }).click();
+  const mode = page.getByLabel("Answer mode");
+  await expect(mode).toHaveValue("documents");
+  await mode.selectOption("general");
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(page.locator("#Ask")).toContainText("No documents or citations");
+  await page.getByLabel("Question", { exact: true }).fill("What is gravity?");
+  await page.getByLabel("Question", { exact: true }).press("Enter");
+  await expect(page.locator("#Ask .answer")).toHaveText("Example response");
+  await expect(page.locator("#Ask")).toContainText(
+    "General AI · no document evidence",
+  );
+  await expect(page.locator("#Ask .source")).toHaveCount(0);
+});

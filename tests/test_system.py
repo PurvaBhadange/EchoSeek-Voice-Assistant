@@ -390,3 +390,164 @@ def test_selected_document_limits_answers_and_search_to_the_owners_file(client):
         assert client.post(V + route, json=body, headers=B).status_code == 422
     client.delete(V + "datasets/" + doc["id"]).raise_for_status()
     assert client.post(V + "query", json=body).status_code == 422
+
+
+def test_short_lookup_quotes_the_project_without_the_header(client):
+    text = (
+        "Contact: example@example.org. "
+        + "Teaching assistant. " * 13
+        + "Projects • PRISM uses Python, DuckDB and FastAPI. More details."
+    )
+    doc = client.post(V + "ingest", data={"text": text, "title": "CV"}).json()
+    body = {"query": "python", "document_id": doc["id"]}
+    result = client.post(V + "query", json=body).raise_for_status().json()
+    assert result["answer"] == "PRISM uses Python, DuckDB and FastAPI."
+    assert result["answer"] in text and result["sources"][0]["keyword_rank"] == 1
+
+
+def test_bm25_recovers_exact_identifier_outside_dense_pool(cfg):
+    from app.core.hybrid import hybrid_search
+
+    chunks = [
+        next(
+            split_document(
+                Document(
+                    id=str(i),
+                    title="Manual",
+                    text="Troubleshooting E404" if i == 40 else "Troubleshooting",
+                    source="Upload",
+                ),
+                500,
+                0,
+                lambda text: True,
+            )
+        )
+        for i in range(41)
+    ]
+    vectors = np.zeros((41, DIM), dtype=np.float32)
+    vectors[:, 0] = 1
+    vectors[-1, :2] = [0.8, 0.6]
+    index = Index(chunks, vectors)
+    assert index.search(vectors[0], 1, 0.79)[0].chunk.passage_id != "40"
+    assert hybrid_search([index], "E404", vectors[0], 1, 0.79)[0].chunk.passage_id == "40"
+    assert hybrid_search([index], "E404", vectors[0], 1, 0.9)[0].chunk.passage_id != "40"
+
+
+def test_personal_keys_isolate_same_browser_and_survive_token_change(cfg):
+    keys = {"anna": "x" * 40, "ben": "y" * 40}
+    cfg = Settings(**{**cfg.model_dump(), "environment": "production", "user_keys": keys})
+    anna = {"Authorization": "Bearer " + keys["anna"]}
+    ben = {"Authorization": "Bearer " + keys["ben"]}
+    with TestClient(create_app(cfg, Encoder()), headers=A) as c:
+        assert c.get(V + "datasets").status_code == 401
+        doc = c.post(V + "ingest", data={"text": "Sapphire secret."}, headers=anna).json()
+        c.post(V + "query", json={"query": "Sapphire"}, headers=anna).raise_for_status()
+        assert c.get(V + "datasets", headers=ben).json()["documents"] == []
+        assert c.get(V + "history", headers=ben).json()["history"] == []
+        assert (
+            c.get(V + "datasets", headers={**B, **anna}).json()["documents"][0]["id"] == doc["id"]
+        )
+        assert c.post(V + "search", json={"query": "Sapphire"}, headers=ben).json()["hits"] == []
+        assert c.delete(V + "datasets/" + doc["id"], headers=ben).status_code == 404
+        assert (
+            c.post(
+                V + "query", json={"document_id": doc["id"], "query": "Sapphire"}, headers=ben
+            ).status_code
+            == 422
+        )
+
+
+def test_general_is_explicit_and_never_receives_uploads_or_history(cfg):
+    cfg.ollama_url = "http://ollama:11434"
+    calls = []
+
+    def respond(request):
+        calls.append(json.loads(request.content))
+        return httpx.Response(200, json={"message": {"content": "General response"}})
+
+    engine = Encoder()
+    with TestClient(create_app(cfg, engine, httpx.MockTransport(respond)), headers=A) as c:
+        doc = c.post(V + "ingest", data={"text": "Sapphire confidential information"}).json()
+        assert c.post(V + "query", json={"query": "Sapphire"}).json()["mode"] == "extract"
+        assert not calls
+        body = {"query": "Explain gravity", "answer_mode": "general"}
+        assert c.post(V + "query", json={**body, "document_id": doc["id"]}).status_code == 422
+        out = c.post(V + "query", json=body).raise_for_status().json()
+        assert out["mode"] == "general" and not out["is_grounded"] and not out["sources"]
+        assert len(calls) == 1 and engine.calls == 1 and "Sapphire" not in json.dumps(calls)
+        assert calls[0]["messages"][-1]["content"] == body["query"]
+
+
+def test_ollama_citations_and_provider_failure(cfg):
+    cfg.ollama_url = "http://ollama:11434"
+    cfg.ollama_summaries = True
+
+    def respond(request):
+        data = json.loads(request.content)
+        if "format" not in data:
+            return httpx.Response(503)
+        output = {
+            "answer": "Unsupported answer",
+            "citations": [{"chunk_id": "p105:0", "quote": "made up quote"}],
+        }
+        return httpx.Response(200, json={"message": {"content": json.dumps(output)}})
+
+    with TestClient(create_app(cfg, Encoder(), httpx.MockTransport(respond)), headers=A) as c:
+        result = c.post(V + "query", json={"query": "Goa"}).json()
+        assert result["mode"] == "extract" and "Konkan" in result["answer"]
+        assert "verified" in result["notice"]
+        assert (
+            c.post(V + "query", json={"query": "Goa", "answer_mode": "general"}).status_code == 503
+        )
+
+
+def test_transcripts_audio_and_page_import(client, monkeypatch):
+    from contextlib import contextmanager
+    from types import SimpleNamespace
+
+    from app.core.imports import captions
+
+    assert captions("WEBVTT\n1\n00:00:01.000 --> 00:00:02.000\n<c>Hello</c>\nHello") == "Hello"
+    assert (
+        client.post(
+            V + "ingest", files={"file": ("lecture.srt", b"1\n00 --> 01\nGoa is a state")}
+        ).status_code
+        == 201
+    )
+    client.app.state.whisper = SimpleNamespace(transcribe=lambda pcm, lang: "Recorded note")
+    assert client.post(V + "ingest", files=audio()).status_code == 201
+    assert client.get(V + "history").json()["history"] == []
+    client.app.state.pipeline.settings.web_hosts = ["docs.example.org"]
+
+    @contextmanager
+    def stream(method, url, **kwargs):
+        assert kwargs["follow_redirects"] is False
+        yield httpx.Response(
+            200,
+            headers={"Content-Type": "text/html"},
+            stream=httpx.ByteStream(b"<script>hidden</script><p>Sapphire manual</p>"),
+        )
+
+    monkeypatch.setattr(httpx, "stream", stream)
+    for url in (
+        "https://other.example.org",
+        "http://docs.example.org",
+        "https://docs.example.org:8000",
+    ):
+        assert (
+            client.post(V + "ingest", data={"source_url": url, "fetch_page": "true"}).status_code
+            == 422
+        )
+    page = (
+        client.post(
+            V + "ingest", data={"source_url": "https://docs.example.org", "fetch_page": "true"}
+        )
+        .raise_for_status()
+        .json()
+    )
+    assert (
+        client.post(V + "query", json={"query": "Sapphire", "document_id": page["id"]}).json()[
+            "answer"
+        ]
+        == "Sapphire manual"
+    )

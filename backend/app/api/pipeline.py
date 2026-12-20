@@ -8,6 +8,7 @@ from app.core.doc_parser import extract_text_from_file_bytes
 from app.core.embedding import DIM, MODEL
 from app.core.guardrails import source
 from app.core.harness import elapsed
+from app.core.imports import webpage
 from app.core.vector_store import DuplicateDocument
 from app.services.providers import ProviderError
 from app.services.stt_service import LANGUAGES, transcribe, validate_audio
@@ -22,6 +23,7 @@ class Query(BaseModel):
     query: str = Field(min_length=2, max_length=1000)
     top_k: int | None = Field(None, ge=1, le=10)
     score_threshold: float | None = Field(None, ge=0, le=1)
+    answer_mode: Literal["documents", "general"] = "documents"
     use_gemini: bool = False
     document_id: str | None = Field(None, pattern=r"^[0-9a-f]{32}$")
     input_mode: Literal["text", "browser", "whisper"] = "text"
@@ -37,6 +39,11 @@ class Query(BaseModel):
 
 async def answer(request, body, stt_ms=None):
     pipeline = request.app.state.pipeline
+    if body.answer_mode == "general":
+        if body.document_id or body.use_gemini:
+            raise HTTPException(422, "General AI cannot use a selected file or Gemini")
+        if not pipeline.settings.ollama_url:
+            raise HTTPException(503, "General AI is unavailable. Choose Documents.")
     try:
         return await pipeline.run(
             request.state.owner,
@@ -47,7 +54,10 @@ async def answer(request, body, stt_ms=None):
             stt_ms,
             body.use_gemini,
             document_id=body.document_id,
+            answer_mode=body.answer_mode,
         )
+    except ProviderError:
+        raise HTTPException(503, "General AI unavailable. Retry or choose Documents.") from None
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
 
@@ -90,6 +100,7 @@ async def voice(
     language: str = Form("en-IN"),
     top_k: int | None = Form(None, ge=1, le=10),
     score_threshold: float | None = Form(None, ge=0, le=1),
+    answer_mode: Literal["documents", "general"] = Form("documents"),
     use_gemini: bool = Form(False),
     document_id: str | None = Form(None, pattern=r"^[0-9a-f]{32}$"),
 ):
@@ -117,6 +128,7 @@ async def voice(
         request,
         Query(
             query=text,
+            answer_mode=answer_mode,
             top_k=top_k,
             score_threshold=score_threshold,
             use_gemini=use_gemini,
@@ -129,6 +141,8 @@ async def voice(
 @router.post("/search")
 async def search(request: Request, body: Query):
     pipeline = request.app.state.pipeline
+    if body.answer_mode != "documents":
+        raise HTTPException(422, "Search only supports documents")
     latency = {}
     try:
         hits = await pipeline.retrieve(
@@ -182,17 +196,26 @@ def ingest(
     file: Annotated[UploadFile | None, File()] = None,
     title: str = Form("", max_length=180),
     text: str = Form("", max_length=100_000),
+    fetch_page: bool = Form(False),
+    language: str = Form("en-IN"),
     source_url: Annotated[HttpUrl | None, Form()] = None,
 ):
     if file and file.size and file.size > 4 * 1024**2:
         raise HTTPException(413, "Choose a file up to 4 MiB")
-    if bool(file) == bool(text.strip()):
+    if sum([bool(file), bool(text.strip()), fetch_page]) != 1:
         raise HTTPException(422, "Provide one file or pasted text")
     try:
-        content = extract_text_from_file_bytes(file.filename, file.file.read()) if file else text
+        content = text
+        if fetch_page:
+            content = webpage(source_url, request.app.state.pipeline.settings.web_hosts)
+        elif file and (file.filename or "").lower().endswith(".wav"):
+            content = transcribe_for_review(request, file, language)["transcript"]
+        elif file:
+            content = extract_text_from_file_bytes(file.filename, file.file.read())
         doc = Document(
             id=uuid4().hex,
-            title=title.strip() or (file.filename if file else "Pasted text"),
+            title=title.strip()
+            or (file.filename if file else source_url.host if fetch_page else "Pasted text"),
             text=content,
             source="Upload",
             url=source_url,

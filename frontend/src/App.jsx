@@ -73,6 +73,7 @@ export default function App() {
           top_k: h.top_k,
           score_threshold: h.score_threshold,
           use_gemini: false,
+          answer_mode: "documents",
         });
       })
       .catch((e) => setError(e.message));
@@ -89,6 +90,8 @@ export default function App() {
   }, []);
   async function unlock(e) {
     e.preventDefault();
+    setSelectedFile(null);
+    setOpts((o) => ({ ...o, answer_mode: "documents", use_gemini: false }));
     sessionStorage.setItem("echoseek.access", key);
     try {
       await api("datasets");
@@ -158,7 +161,9 @@ export default function App() {
           <form onSubmit={unlock} className="card stack">
             <h2>Unlock EchoSeek</h2>
             <label>
-              Server access key
+              {health.personal_keys
+                ? "Personal access key"
+                : "Server access key"}
               <input
                 type="password"
                 required
@@ -205,7 +210,9 @@ export default function App() {
               aria-labelledby="library-title"
             >
               <DatasetIngestion
+                webHosts={health.web_hosts || []}
                 onAsk={(doc) => {
+                  setOpts((o) => ({ ...o, answer_mode: "documents" }));
                   setSelectedFile(doc);
                   navigate("Ask");
                 }}
@@ -233,48 +240,88 @@ export default function App() {
                   {health.embedding_model} · {health.revision?.slice(0, 8)}
                 </p>
                 <label>
-                  Passage limit · {opts.top_k}
-                  <input
-                    type="range"
-                    min="1"
-                    max="10"
-                    value={opts.top_k}
-                    onChange={(e) =>
-                      setOpts({ ...opts, top_k: +e.target.value })
-                    }
-                  />
+                  Answer mode
+                  <select
+                    value={opts.answer_mode}
+                    onChange={(e) => {
+                      const mode = e.target.value;
+                      if (mode === "general") setSelectedFile(null);
+                      setOpts({
+                        ...opts,
+                        answer_mode: mode,
+                        use_gemini: false,
+                      });
+                    }}
+                  >
+                    <option value="documents">Documents only</option>
+                    <option value="general" disabled={!health.general_model}>
+                      General AI
+                      {!health.general_model && " (server model required)"}
+                    </option>
+                  </select>
                 </label>
-                <label>
-                  Minimum similarity · {opts.score_threshold.toFixed(2)}
-                  <input
-                    type="range"
-                    min={health.score_threshold}
-                    max="1"
-                    step="0.01"
-                    value={opts.score_threshold}
-                    onChange={(e) =>
-                      setOpts({ ...opts, score_threshold: +e.target.value })
-                    }
-                  />
-                </label>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={opts.use_gemini}
-                    disabled={!health.gemini_model}
-                    onChange={(e) =>
-                      setOpts({ ...opts, use_gemini: e.target.checked })
-                    }
-                  />{" "}
-                  {health.gemini_model
-                    ? "Use " + health.gemini_model
-                    : "Gemini unavailable"}
-                </label>
-                <p>
-                  Enabling Gemini sends the question and matching passages,
-                  including uploads, to Google. Direct excerpts stay on this
-                  server.
-                </p>
+                {opts.answer_mode === "general" ? (
+                  <p>
+                    Only your question goes to {health.general_model}. Your
+                    files and history stay out of the prompt.
+                  </p>
+                ) : (
+                  <>
+                    <label>
+                      Passage limit · {opts.top_k}
+                      <input
+                        type="range"
+                        min="1"
+                        max="10"
+                        value={opts.top_k}
+                        onChange={(e) =>
+                          setOpts({ ...opts, top_k: +e.target.value })
+                        }
+                      />
+                    </label>
+                    <label>
+                      Minimum similarity · {opts.score_threshold.toFixed(2)}
+                      <input
+                        type="range"
+                        min={health.score_threshold}
+                        max="1"
+                        step="0.01"
+                        value={opts.score_threshold}
+                        onChange={(e) =>
+                          setOpts({ ...opts, score_threshold: +e.target.value })
+                        }
+                      />
+                    </label>
+                    {health.document_model && (
+                      <p>
+                        Document summaries use {health.document_model} on the
+                        configured model server. Check the cited passages.
+                      </p>
+                    )}
+                    {health.gemini_model && (
+                      <>
+                        <label>
+                          <input
+                            type="checkbox"
+                            checked={opts.use_gemini}
+                            disabled={!health.gemini_model}
+                            onChange={(e) =>
+                              setOpts({ ...opts, use_gemini: e.target.checked })
+                            }
+                          />{" "}
+                          {health.gemini_model
+                            ? "Use " + health.gemini_model
+                            : "Gemini unavailable"}
+                        </label>
+                        <p>
+                          Enabling Gemini sends the question and matching
+                          passages, including uploads, to Google. Direct
+                          excerpts stay on this server.
+                        </p>
+                      </>
+                    )}
+                  </>
+                )}
                 <button
                   className="primary"
                   onClick={() => dialog.current.close()}
@@ -421,7 +468,7 @@ function Console({ health, opts, file, clearFile, active, onAnswer }) {
     controller.current?.abort();
     setResult(null);
     setError("");
-  }, [file?.id]);
+  }, [file?.id, opts.answer_mode]);
   const listening = voice.state === "recording";
   const recording = voice.state !== "idle";
   const toggleRecording = listening
@@ -442,12 +489,22 @@ function Console({ health, opts, file, clearFile, active, onAnswer }) {
       <Pond ref={pond} active={active} />
       <div className="studio">
         <h1 id="ask-title">
-          Ask your <em>{file ? "file." : "documents."}</em>
+          {opts.answer_mode === "general" ? (
+            <>
+              Ask <em>general AI.</em>
+            </>
+          ) : (
+            <>
+              Ask your <em>{file ? "file." : "documents."}</em>
+            </>
+          )}
         </h1>
         <p className="intro">
-          {file
-            ? "Search this document by voice or text."
-            : "Speak a question and hear the matching passage from your files."}
+          {opts.answer_mode === "general"
+            ? "General knowledge · No documents or citations"
+            : file
+              ? "Search this document by voice or text."
+              : "Speak a question and hear the matching passage from your files."}
         </p>
         <div className="voice-zone">
           <button
@@ -596,7 +653,11 @@ function Console({ health, opts, file, clearFile, active, onAnswer }) {
       </div>
       {busy && (
         <p role="status">
-          {file ? "Searching this document…" : "Searching your library…"}
+          {opts.answer_mode === "general"
+            ? "Asking the model…"
+            : file
+              ? "Searching this document…"
+              : "Searching your library…"}
         </p>
       )}
       {error && <p role="alert">{error}</p>}
@@ -605,31 +666,35 @@ function Console({ health, opts, file, clearFile, active, onAnswer }) {
           <Result item={result} />
         </div>
       )}
-      {!result && !busy && !file && examples.length > 0 && (
-        <section className="examples">
-          <h2>{health.demo ? "Try the sample library" : "Try asking"}</h2>
-          <div className="suggestions">
-            {examples.map((q, i) => (
-              <button
-                key={q}
-                aria-label={q}
-                disabled={recording}
-                onClick={() => ask(q)}
-              >
-                <span lang={health.demo && i === 2 ? "hi" : undefined}>
-                  {q}
-                </span>
-                <ArrowUpRight />
-              </button>
-            ))}
-          </div>
-          <small>
-            <BookOpen />
-            {health.passages} shared passages{" "}
-            {health.demo && " · English & Hindi"}
-          </small>
-        </section>
-      )}
+      {!result &&
+        !busy &&
+        !file &&
+        opts.answer_mode === "documents" &&
+        examples.length > 0 && (
+          <section className="examples">
+            <h2>{health.demo ? "Try the sample library" : "Try asking"}</h2>
+            <div className="suggestions">
+              {examples.map((q, i) => (
+                <button
+                  key={q}
+                  aria-label={q}
+                  disabled={recording}
+                  onClick={() => ask(q)}
+                >
+                  <span lang={health.demo && i === 2 ? "hi" : undefined}>
+                    {q}
+                  </span>
+                  <ArrowUpRight />
+                </button>
+              ))}
+            </div>
+            <small>
+              <BookOpen />
+              {health.passages} shared passages{" "}
+              {health.demo && " · English & Hindi"}
+            </small>
+          </section>
+        )}
       <p className="fine">
         <ShieldCheck aria-hidden="true" />
         <span>

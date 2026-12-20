@@ -6,8 +6,24 @@ import zipfile
 from io import BytesIO, StringIO
 from pathlib import Path
 
+from app.core.imports import captions, ocr
+
 MAX_CHARS = 100_000
-FORMATS = {".txt", ".md", ".pdf", ".docx", ".csv", ".tsv", ".json", ".xlsx"}
+FORMATS = {
+    ".vtt",
+    ".srt",
+    ".png",
+    ".jpg",
+    ".jpeg",
+    ".txt",
+    ".md",
+    ".pdf",
+    ".docx",
+    ".csv",
+    ".tsv",
+    ".json",
+    ".xlsx",
+}
 
 
 def _join(lines):
@@ -32,13 +48,25 @@ def _extract(ext, raw):
             entries = archive.infolist()
             if len(entries) > 1000 or sum(item.file_size for item in entries) > 16 * 1024**2:
                 raise ValueError("Office archive exceeds the extraction limit")
+    if ext in {".png", ".jpg", ".jpeg"}:
+        return ocr(raw)
     if ext == ".pdf":
         from pypdf import PdfReader
 
         reader = PdfReader(BytesIO(raw))
         if reader.is_encrypted or len(reader.pages) > 100:
             raise ValueError("Provide an unencrypted PDF with at most 100 pages")
-        return _join(p.extract_text() or "" for p in reader.pages)
+        pages = []
+        scans = 0
+        for page_no, p in enumerate(reader.pages, 1):
+            value = p.extract_text() or ""
+            if not value.strip() and p.get("/Resources") and p["/Resources"].get("/XObject"):
+                scans += 1
+                if scans > 3:
+                    raise ValueError("Split scanned PDFs into up to three scanned pages per upload")
+                value = ocr(raw, page_no)
+            pages.append(value)
+        return _join(pages)
     if ext == ".docx":
         from docx import Document
 
@@ -56,6 +84,8 @@ def _extract(ext, raw):
         finally:
             book.close()
     text = raw.decode("utf-8-sig")
+    if ext in {".srt", ".vtt"}:
+        return captions(text)
     if ext == ".json":
         return json.dumps(json.loads(text), ensure_ascii=False)
     if ext in {".csv", ".tsv"}:
@@ -69,6 +99,8 @@ def extract_text_from_file_bytes(filename, raw):
         raise ValueError("Unsupported file format")
     try:
         text = _extract(ext, raw).strip()
+    except FileNotFoundError:
+        raise ValueError("OCR requires Tesseract and Poppler on the server.") from None
     except Exception as exc:
         raise ValueError(
             "Could not read this document. Check its format, size and encoding."
