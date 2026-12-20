@@ -398,3 +398,63 @@ test("each depth keeps swimming at rest and the motion control freezes the water
   }
   expect(errors).toEqual([]);
 });
+
+test("Explore refracts the surface and shifts the light below it at rest", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await page.locator("nav").getByText("Explore", { exact: true }).click();
+  const water = page.locator(".underwater");
+  await expect
+    .poll(() => water.evaluate((c) => Number(c.dataset.depth)))
+    .toBeCloseTo(1, 2);
+  await page.evaluate(async () => {
+    const art = new Image();
+    art.src = "/depth.webp";
+    await art.decode();
+    await document.fonts.ready;
+  });
+  const sample = () =>
+    water.evaluate((c) => {
+      // Two strips in the sunlit water, above and below the wave field.
+      const strip = document.createElement("canvas");
+      strip.width = 80;
+      strip.height = 20;
+      const ctx = strip.getContext("2d");
+      return [0.1, 0.36].map((y) => {
+        ctx.drawImage(
+          c,
+          c.width * 0.51,
+          c.height * y,
+          c.width * 0.24,
+          c.height * 0.09,
+          0,
+          0,
+          80,
+          20,
+        );
+        return Array.from(
+          ctx.getImageData(0, 0, 80, 20).data.filter((_, i) => i % 4 === 0),
+        );
+      });
+    });
+  const still = await sample();
+  await page.locator(".motion").click();
+  // A passing bubble or fish only affects a few pixels. Require a broad
+  // change in illumination in both regions without moving the camera.
+  await expect
+    .poll(async () => {
+      const current = await sample();
+      return current.map(
+        (pixels, j) =>
+          pixels.filter((red, i) => Math.abs(red - still[j][i]) >= 6).length >
+          pixels.length * 0.28,
+      );
+    })
+    .toEqual([true, true]);
+  await expect
+    .poll(() => water.evaluate((c) => Number(c.dataset.depth)))
+    .toBeCloseTo(1, 2);
+});

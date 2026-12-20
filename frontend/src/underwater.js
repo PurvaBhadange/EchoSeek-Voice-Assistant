@@ -1,3 +1,4 @@
+import { shaftLight, waterCeiling } from "./sunlight";
 import { makeSchool } from "./currents";
 
 const { sin, cos, PI } = Math;
@@ -61,6 +62,8 @@ export function createDive(canvas, beforeFrame) {
   haze.width = 224;
   haze.height = 128;
   const illumination = haze.getContext("2d");
+  const paintLight = shaftLight(illumination);
+  let ceiling;
   const light = new Image();
   const reef = new Image();
   let previousDepth;
@@ -89,32 +92,6 @@ export function createDive(canvas, beforeFrame) {
     canvas.height = Math.round(height * scale);
     c.setTransform(scale, 0, 0, scale, 0, 0);
     request();
-  }
-  function paintLight(c, t, x, y) {
-    c.save();
-    c.translate(x, y);
-
-    const span = height - y;
-    // Moving surface facets focus the light into broad, tapering shafts.
-    for (let i = 0; i < 7; i++) {
-      const angle = (i - 3) * 0.087 + 0.045 * sin(0.37 * t + i * 1.7);
-      c.save();
-      c.rotate(angle);
-      const radius = span * (0.036 + seed(i) * 0.116);
-      const g = c.createLinearGradient(-radius, 0, radius, 0);
-      g.addColorStop(0, "#ffeeb000");
-      g.addColorStop(0.46, "#ffedb3");
-      g.addColorStop(1, "#fff7b000");
-      c.globalAlpha =
-        (0.018 + 0.029 * (0.5 + 0.5 * sin(t * 0.9 + i * 6.8))) *
-        (1 - 0.7 * clamp((camera - 1) / 2));
-      c.fillStyle = g;
-      c.beginPath();
-      c.rect(-radius, 0, radius * 2, span * 1.9);
-      c.fill();
-      c.restore();
-    }
-    c.restore();
   }
   function shoals(t) {
     // Neighbours follow the same curved streamline, with a small phase lag.
@@ -251,6 +228,7 @@ export function createDive(canvas, beforeFrame) {
     if (!light.naturalWidth) c.clearRect(0, 0, width, height);
     if (light.naturalWidth) c.drawImage(light, ox, oy, mapWidth, mapHeight);
 
+    ceiling?.(c, t, ox, oy, mapWidth);
     drawReef(oy + mapHeight);
     const floor = oy + mapHeight - 0.42 * height;
     if (floor < height) glints(c, t, width, height, floor);
@@ -265,8 +243,7 @@ export function createDive(canvas, beforeFrame) {
       0,
       0,
     );
-    illumination.clearRect(0, 0, width, height);
-    paintLight(illumination, t, ox + 0.81 * mapWidth, oy + 0.03 * mapHeight);
+    paintLight(t, ox, oy, mapWidth, width, height);
     shadeWater(illumination);
     c.drawImage(haze, 0, 0, width, height);
   }
@@ -337,7 +314,10 @@ export function createDive(canvas, beforeFrame) {
   observer.observe(motion, { attributeFilter: ["aria-pressed"] });
   const size = new ResizeObserver(resize);
   size.observe(canvas);
-  light.onload = request;
+  light.onload = () => {
+    ceiling = waterCeiling(light);
+    request();
+  };
   light.src = "/depth.webp";
   reef.fetchPriority = "low";
   reef.onload = request;
