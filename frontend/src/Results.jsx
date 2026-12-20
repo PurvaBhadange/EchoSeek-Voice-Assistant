@@ -21,7 +21,7 @@ export function Source({ hit }) {
       </div>
       <blockquote dir="auto">{hit.quote}</blockquote>
       <small>
-        {hit.source} · {hit.chunk_id}{" "}
+        {hit.source}{" "}
         {hit.url && /^https?:\/\//.test(hit.url) && (
           <a target="_blank" rel="noopener noreferrer" href={hit.url}>
             {" "}
@@ -71,7 +71,7 @@ function Timings({ item }) {
   );
 }
 
-export function Result({ item }) {
+export function Result({ item, showQuery = false }) {
   const [speaking, setSpeaking] = useState(false);
   const [playbackError, setPlaybackError] = useState(false);
   useEffect(() => () => window.speechSynthesis?.cancel(), [item]);
@@ -115,7 +115,7 @@ export function Result({ item }) {
           language is installed on your device.
         </p>
       )}
-      <small dir="auto">{item.query}</small>
+      {showQuery && <small dir="auto">{item.query}</small>}
       {item.sources.length > 0 && (
         <div className="attribution">
           <BookOpen />
@@ -134,9 +134,9 @@ export function Result({ item }) {
           {item.sources.map((s, i) => (
             <Source key={i} hit={s} />
           ))}
+          <Timings item={item} />
         </details>
       )}
-      <Timings item={item} />
     </article>
   );
 }

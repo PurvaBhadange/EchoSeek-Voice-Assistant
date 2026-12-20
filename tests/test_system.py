@@ -598,6 +598,10 @@ Skills
         assert "Languages" not in projects["answer"] and "Marine" not in projects["answer"]
         for ref in projects["sources"]:
             assert ref["passage_id"] == doc["id"] and ref["quote"] in resume
+        ml = ask("Where did I use machine learning in my projects?")
+        assert ml["answer"] == stack["answer"]
+        assert ml["sources"][0]["quote"] in resume
+        assert ask("Which projects used TensorFlow?")["mode"] == "no_evidence"
         assert ask("Which is my favorite movie?")["mode"] == "no_evidence"
         assert ask("Which projects use Rust?")["mode"] == "no_evidence"
         assert ask("What is machine learning?")["sources"][0]["source"] == "Google"
@@ -619,3 +623,18 @@ def test_project_evidence_crosses_overlap_but_never_files(client, cfg):
         == "no_evidence"
     )
     assert client.post(V + "query", headers=B, json=body).json()["mode"] == "no_evidence"
+
+
+def test_dictated_project_stack_stays_scoped(client):
+    entry = "Orchid – Pond simulator\nJava, WebGL"
+    client.post(V + "ingest", data={"text": "Projects\n• " + entry}).raise_for_status()
+    body = {
+        "query": "What is the take stack I used in the making of project’s Orchid",
+        "input_mode": "whisper",
+    }
+    result = client.post(V + "query", json=body).json()
+    assert result["answer"] == entry
+    assert result["sources"][0]["quote"] == entry
+    assert client.post(V + "query", headers=B, json=body).json()["mode"] == "no_evidence"
+    body["query"] = "Where did I use ML in my projects?"
+    assert client.post(V + "query", json=body).json()["mode"] == "no_evidence"

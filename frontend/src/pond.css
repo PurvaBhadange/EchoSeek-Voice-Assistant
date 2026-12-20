@@ -324,14 +324,12 @@
   width: 16px;
   color: var(--sun);
 }
-.examples small,
 .fine {
   color: #c5dce0;
   justify-content: center;
   gap: 7px;
   font-size: 0.78rem;
 }
-.examples small svg,
 .fine svg {
   width: 15px;
 }
@@ -343,7 +341,9 @@
 }
 .console article {
   margin: 18px auto 0;
-  max-width: 850px;
+  max-width: 680px;
+  gap: 12px;
+  padding: clamp(16px, 2vw, 23px);
   scroll-margin-top: 22px;
 }
 @media (max-aspect-ratio: 1/1) {

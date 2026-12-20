@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Compass, Search, ArrowRight } from "lucide-react";
+import { Search, ArrowRight } from "lucide-react";
 import { api } from "./apiConfig";
 import { Source } from "./Results";
 export default function VectorExplorer({ options, revision }) {
@@ -33,16 +33,9 @@ export default function VectorExplorer({ options, revision }) {
   }
   return (
     <div className="explorer stack">
-      <div className="zone">
-        <Compass /> Sunlit shallows
-      </div>
       <h2 id="explore-title">
         Explore <em>passages.</em>
       </h2>
-      <p>
-        Find related passages across your files and the shared library. Compare
-        them by meaning and exact keywords.
-      </p>
       <form className="stack finder" onSubmit={search}>
         <div className="question">
           <Search />
@@ -98,10 +91,7 @@ export default function VectorExplorer({ options, revision }) {
             for “{result.query}”
           </h3>
           {!result.hits.length && (
-            <p>
-              Try a more specific term, lower the minimum similarity or add a
-              source in Library.
-            </p>
+            <p>Try another term or lower the similarity.</p>
           )}
           {result.hits.map((h) => (
             <Source key={h.chunk_id} hit={h} />

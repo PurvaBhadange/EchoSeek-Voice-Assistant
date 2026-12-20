@@ -7,7 +7,6 @@ import {
   Plus,
   Square,
   FileText,
-  BookOpen,
   ArrowUpRight,
   MessageSquare,
   ShieldCheck,
@@ -520,13 +519,9 @@ function Console({ health, opts, file, clearFile, active, onAnswer }) {
             </>
           )}
         </h1>
-        <p className="intro">
-          {opts.answer_mode === "general"
-            ? "General knowledge · No documents or citations"
-            : file
-              ? "Search this document by voice or text."
-              : "Speak a question and hear the matching passage from your files."}
-        </p>
+        {opts.answer_mode === "general" && (
+          <p className="intro">No documents or citations</p>
+        )}
         <div className="voice-zone">
           <button
             ref={mic}
@@ -684,7 +679,7 @@ function Console({ health, opts, file, clearFile, active, onAnswer }) {
       {error && <p role="alert">{error}</p>}
       {result && (
         <div ref={resultRef} aria-live="polite">
-          <Result item={result} />
+          <Result item={result} showQuery={result.query !== query} />
         </div>
       )}
       {!result &&
@@ -693,7 +688,7 @@ function Console({ health, opts, file, clearFile, active, onAnswer }) {
         opts.answer_mode === "documents" &&
         examples.length > 0 && (
           <section className="examples">
-            <h2>{health.demo ? "Try the sample library" : "Try asking"}</h2>
+            <h2>{health.demo ? "Sample questions" : "Try asking"}</h2>
             <div className="suggestions">
               {examples.map((q, i) => (
                 <button
@@ -709,24 +704,18 @@ function Console({ health, opts, file, clearFile, active, onAnswer }) {
                 </button>
               ))}
             </div>
-            <small>
-              <BookOpen />
-              {health.passages} shared passages{" "}
-              {health.demo && " · English & Hindi"}
-            </small>
           </section>
         )}
       <p className="fine">
         <ShieldCheck aria-hidden="true" />
         <span>
           {provider === "whisper"
-            ? "Up to 30 seconds of audio goes to EchoSeek for transcription when recording ends. Audio is not saved."
+            ? "EchoSeek transcribes up to 30 seconds. Audio isn’t stored."
             : provider === "browser"
               ? "Browser dictation may send audio to your browser’s speech service."
               : provider === "sarvam"
                 ? "Stopping sends the recording to Sarvam for transcription."
                 : ""}{" "}
-          Review or clear your last 50 questions in History.
         </span>
       </p>
       <DiveLink to="Explore">Dive into Explore</DiveLink>

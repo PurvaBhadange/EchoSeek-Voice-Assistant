@@ -12,6 +12,18 @@ PERSONAL = re.compile(
 )
 PROJECT = {"project", "projects", "portfolio"}
 STACK = {"technology", "technologies", "stack", "tools", "frameworks", "libraries"}
+# Specific ML libraries are evidence of ML tooling. General-purpose tools
+# such as Python and NumPy alone do not establish an ML project.
+ML_TOOLS = {
+    "xgboost",
+    "lightgbm",
+    "catboost",
+    "scikit-learn",
+    "sklearn",
+    "tensorflow",
+    "pytorch",
+    "keras",
+}
 ROLES = re.compile(
     r"\b(?:intern(?:ship)?|engineer|developer|analyst|scientist|consultant|"
     r"worked|implemented|built|trained|deployed|developed|designed|managed)\b",
@@ -32,7 +44,15 @@ HEADER = re.compile(
 
 
 def intent(query):
-    words = set(terms(query))
+    # Normalize common dictation artifacts only in their local context.
+    cleaned = re.sub(r"\b(?:take|tek|tech)\s+stack\b", "stack", query, flags=re.IGNORECASE)
+    cleaned = re.sub(
+        r"\b(?:the making of|building|creating)\s+(?=(?:my |the )?project\b)",
+        "",
+        cleaned,
+        flags=re.IGNORECASE,
+    )
+    words = set(terms(re.sub(r"['’]s\b", "", cleaned, flags=re.IGNORECASE)))
     personal = bool(PERSONAL.search(query))
     if words & PROJECT and not words & STACK and (personal or "projects" in words):
         kind = "projects"
@@ -43,6 +63,8 @@ def intent(query):
     else:
         return None
     anchors = words - FILLER
+    if "machine-learning" in anchors:
+        anchors = (anchors - {"machine-learning"}) | {"machine", "learning"}
     if kind == "stack" and not anchors:
         return None
     return kind, anchors
@@ -50,7 +72,7 @@ def intent(query):
 
 def concepts(text):
     words = set(terms(text))
-    if "ml" in words:
+    if words & (ML_TOOLS | {"ml", "machine-learning"}):
         words.update(("machine", "learning"))
     if {"machine", "learning"} <= words:
         words.add("ml")

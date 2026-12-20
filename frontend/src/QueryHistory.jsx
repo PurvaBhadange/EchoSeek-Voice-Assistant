@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { ChevronDown, History, MessageSquare, Mic, Trash2 } from "lucide-react";
+import { ChevronDown, MessageSquare, Mic, Trash2 } from "lucide-react";
 import { api } from "./apiConfig";
 import { Result } from "./Results";
 import { navigate } from "./dive";
@@ -42,13 +42,9 @@ export default function QueryHistory({ version }) {
   }
   return (
     <div className="journey stack">
-      <div className="zone">
-        <History /> Among the roots
-      </div>
       <h2 id="history-title">
         Question <em>history.</em>
       </h2>
-      <p>Revisit an answer, listen again or check the original source.</p>
       {error && <p role="alert">{error}</p>}
       {!items && !error && <p>Loading…</p>}
       {items?.length === 0 && (
@@ -66,7 +62,7 @@ export default function QueryHistory({ version }) {
           const open = expanded === item.id;
           const stamp = new Date(item.timestamp);
           return (
-            <div key={item.id} className="entry card">
+            <div key={item.id} className="entry">
               <button
                 className="revisit"
                 aria-expanded={open}

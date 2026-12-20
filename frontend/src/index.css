@@ -122,7 +122,6 @@ nav,
 .actions,
 .question,
 .preferences,
-.examples small,
 .fine,
 .scope,
 .attribution {
@@ -295,8 +294,8 @@ dialog,
 [role="status"] {
   border-radius: 22px;
   padding: clamp(18px, 3vw, 30px);
-  background: linear-gradient(125deg, #154654b8, #042737d4);
-  border: 1px solid #cef8ff45;
+  background: linear-gradient(125deg, #103946a8, #021e2bc2);
+  border: 1px solid #cef8ff2e;
   backdrop-filter: blur(9px);
   box-shadow:
     inset 0 1px 1px #c9f5ff14,

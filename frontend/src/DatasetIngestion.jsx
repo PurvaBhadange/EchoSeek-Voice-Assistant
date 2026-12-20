@@ -2,18 +2,15 @@ import React, { useEffect, useState } from "react";
 import {
   UploadCloud,
   Trash2,
-  Library,
   FileText,
   ArrowUpRight,
   Plus,
-  BookOpen,
 } from "lucide-react";
 import { api } from "./apiConfig";
 export default function DatasetIngestion({ onAsk, onChange, webHosts }) {
   const [data, setData] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
   const [added, setAdded] = useState(null);
   const [file, setFile] = useState(null);
   const [fetchPage, setFetchPage] = useState(false);
@@ -56,11 +53,9 @@ export default function DatasetIngestion({ onAsk, onChange, webHosts }) {
     if (!body.get("source_url")) body.delete("source_url");
     setBusy(true);
     setError("");
-    setNotice("");
     setAdded(null);
     try {
       const item = await api("ingest", { method: "POST", body });
-      setNotice(item.title + " indexed");
       setAdded(item);
       onChange();
       setFile(null);
@@ -83,7 +78,6 @@ export default function DatasetIngestion({ onAsk, onChange, webHosts }) {
       return;
     setBusy(true);
     setError("");
-    setNotice("");
     setAdded(null);
     try {
       await api("datasets/" + id, { method: "DELETE" });
@@ -97,16 +91,11 @@ export default function DatasetIngestion({ onAsk, onChange, webHosts }) {
   }
   return (
     <div className="shelf stack">
-      <div className="zone">
-        <Library /> Pond floor
-      </div>
       <h2 id="library-title">
         Your <em>library.</em>
       </h2>
-      <p>Add a document or choose one to search on its own.</p>
-      <div className="collection">
-        <form onSubmit={upload} className="card stack">
-          <h3>Add a document</h3>
+      <div className="collection card">
+        <form onSubmit={upload} className="stack">
           <label
             className="drop"
             onDragOver={(e) => e.preventDefault()}
@@ -126,11 +115,13 @@ export default function DatasetIngestion({ onAsk, onChange, webHosts }) {
               }}
             />
           </label>
-          <small>
-            Documents, spreadsheets, JSON, PNG, JPG, YouTube captions (SRT/VTT)
-            or WAV · 4 MB and 100,000 characters. Up to 3 scanned pages with
-            OCR.
-          </small>
+          <details>
+            <summary>Supported files · 4 MB</summary>
+            <small>
+              PDF, DOCX, TXT, MD, XLSX, CSV, TSV, JSON, PNG, JPG, SRT, VTT or
+              WAV. Up to 100,000 characters or 3 scanned pages.
+            </small>
+          </details>
           {file?.name.toLowerCase().endsWith(".wav") && (
             <label>
               WAV · mono, 16 kHz, 16-bit PCM, up to 30 seconds
@@ -161,8 +152,8 @@ export default function DatasetIngestion({ onAsk, onChange, webHosts }) {
             </button>
           ) : fetchPage ? null : (
             <label>
-              Or paste text
               <textarea
+                aria-label="Or paste text"
                 rows="2"
                 placeholder="Paste a passage or note…"
                 value={text}
@@ -171,25 +162,28 @@ export default function DatasetIngestion({ onAsk, onChange, webHosts }) {
               />
             </label>
           )}
-          <div className="row">
-            <label>
-              Title (optional)
-              <input
-                maxLength="180"
-                name="title"
-                placeholder="Document title"
-              />
-            </label>
-            <label>
-              {fetchPage ? "Page URL" : "Source URL (optional)"}
-              <input
-                type="url"
-                required={fetchPage}
-                name="source_url"
-                placeholder="https://…"
-              />
-            </label>
-          </div>
+          <details open={fetchPage || undefined}>
+            <summary>{fetchPage ? "Web page" : "Title & source"}</summary>
+            <div className="row">
+              <label>
+                Title (optional)
+                <input
+                  maxLength="180"
+                  name="title"
+                  placeholder="Document title"
+                />
+              </label>
+              <label>
+                {fetchPage ? "Page URL" : "Source URL (optional)"}
+                <input
+                  type="url"
+                  required={fetchPage}
+                  name="source_url"
+                  placeholder="https://…"
+                />
+              </label>
+            </div>
+          </details>
           <button
             disabled={busy || (!file && !fetchPage && !text.trim())}
             className="primary"
@@ -198,20 +192,8 @@ export default function DatasetIngestion({ onAsk, onChange, webHosts }) {
             {busy ? "Updating…" : "Add to library"}
           </button>
         </form>
-        <div className="card stack documents">
-          <h3>
-            Your documents {data && <span>({data.documents.length})</span>}
-          </h3>
-          {notice && (
-            <div className="row" role="status">
-              {notice}
-              {added && (
-                <button className="primary" onClick={() => onAsk(added)}>
-                  Ask this document
-                </button>
-              )}
-            </div>
-          )}
+        <div className="stack documents" aria-live="polite">
+          <h3>Documents {data && <span>({data.documents.length})</span>}</h3>
           {error && <p role="alert">{error}</p>}
           {data?.documents.length === 0 && (
             <div className="empty">
@@ -219,7 +201,6 @@ export default function DatasetIngestion({ onAsk, onChange, webHosts }) {
                 <FileText />
               </span>
               <strong>No uploads yet</strong>
-              <p>Your indexed files will appear here.</p>
             </div>
           )}
           {data?.documents.map((d) => (
@@ -228,11 +209,17 @@ export default function DatasetIngestion({ onAsk, onChange, webHosts }) {
               <span>
                 <strong>{d.title}</strong>
                 <small>
-                  {d.chunks} {d.chunks === 1 ? "passage" : "passages"}
+                  {added?.id === d.id
+                    ? "Indexed"
+                    : d.chunks + (d.chunks === 1 ? " passage" : " passages")}
                 </small>
               </span>
-              <button className="secondary" onClick={() => onAsk(d)}>
-                Search this file <ArrowUpRight />
+              <button
+                className="secondary"
+                aria-label={"Ask this document · " + d.title}
+                onClick={() => onAsk(d)}
+              >
+                Ask <ArrowUpRight />
               </button>
               <button
                 className="icon"
@@ -244,16 +231,9 @@ export default function DatasetIngestion({ onAsk, onChange, webHosts }) {
               </button>
             </div>
           ))}
-          {data && (
-            <div className="stats">
-              <BookOpen />
-              {data.base_chunks} shared passages from {data.corpus.length}{" "}
-              sources · {data.total_chunks - data.base_chunks} uploaded
-            </div>
-          )}
           <small>
-            Uploads stay on the server until deleted. This browser profile
-            shares access. Clearing site data loses access.
+            Stored on the server until deleted. This browser shares access.
+            Clearing site data removes access.
           </small>
         </div>
       </div>

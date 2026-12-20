@@ -1,9 +1,4 @@
 import { test, expect } from "@playwright/test";
-import { readFileSync } from "node:fs";
-const sample = JSON.parse(
-  readFileSync(new URL("../../data/sample/demo.json", import.meta.url), "utf8"),
-);
-
 test("dictation accumulates earlier results and stops before review", async ({
   page,
 }) => {
@@ -45,13 +40,14 @@ test("dictation accumulates earlier results and stops before review", async ({
   );
   await page.locator("form button[aria-label=Ask]").click();
   await expect(page.locator("#Ask .answer")).toContainText("Konkan");
+  await page.locator("#Ask article summary").first().click();
   await page.getByText(/Browser dictation · Query/).click();
   await expect(
     page.getByText("Query time excludes browser dictation."),
   ).toBeVisible();
   await page.getByRole("button", { name: "History", exact: true }).click();
   await page.locator(".revisit").click();
-  await expect(page.locator("#History article")).toContainText("Where is Goa?");
+  await expect(page.locator("#History article")).toContainText("Konkan");
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Clear history" }).click();
   await expect(page.getByText("No saved questions yet.")).toBeVisible();
@@ -106,7 +102,7 @@ test("mobile library, vector search, deletion and settings", async ({
     ),
   });
   await page.getByRole("button", { name: "Add to library" }).click();
-  await expect(page.getByRole("status")).toContainText("indexed");
+  await expect(page.locator(".document")).toContainText("Indexed");
   await page.reload();
   await page.getByRole("button", { name: "Explore", exact: true }).click();
   await page.getByLabel("Search phrase").fill("Comet Sapphire mission");
@@ -189,6 +185,7 @@ test("browser speech network failure offers server dictation without submitting"
   await expect(pastTiming).toHaveText(
     `Whisper · Query ${latency.total_ms.toFixed(1)} ms`,
   );
+  await page.locator("#History article summary").first().click();
   await pastTiming.click();
   await expect(page.getByText(/transcription time is not saved/)).toBeVisible();
   await page
@@ -228,9 +225,7 @@ test("compact voice console works without motion and cites the Hindi source", as
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 320, height: 700 });
   await page.goto("/");
-  await expect(
-    page.locator("#Ask").getByText(sample.length + " shared passages"),
-  ).toBeVisible();
+  await expect(page.getByText("Sample questions")).toBeVisible();
   await expect(page.getByLabel("Start recording")).toBeEnabled();
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
@@ -255,6 +250,7 @@ test("upload, ask one file, hear its passage and return to the whole library", a
   });
   await page.goto("/");
   await page.getByRole("button", { name: "Add document" }).click();
+  await page.getByText("Title & source").click();
   await page.getByLabel("Title (optional)").fill("Field notes");
   await page
     .getByLabel("Or paste text")
