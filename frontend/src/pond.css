@@ -1,10 +1,5 @@
 /* The pond is a single viewport-sized surface. Keep the areas between
    controls interactive, including the space around the search form. */
-body:has(.pond) {
-  background: #032736;
-  --pearl: #fff5dd;
-  --sun: #ffe0a6;
-}
 .console::after,
 .water-layer,
 .pond {
@@ -34,74 +29,6 @@ body:has(.pond) {
 .pond:focus-visible {
   outline-offset: -5px;
 }
-body:has(.pond) header {
-  z-index: 2;
-  position: sticky;
-  top: 0;
-  background: transparent;
-  border: none;
-  pointer-events: none;
-  text-shadow:
-    0 1px 5px #001720,
-    0 1px 16px #001720;
-}
-body:has(.pond) header::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 0 0 -38px;
-  background: linear-gradient(#001923db, #001c2b8c 48%, transparent);
-}
-/* Soften text passing behind the controls without a hard lower edge. */
-body:has(.pond) header::after {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 0 0 -24px;
-  backdrop-filter: blur(10px);
-  mask-image: linear-gradient(black 48%, transparent);
-  opacity: var(--veil, 0);
-}
-body:has(.pond) header button {
-  pointer-events: auto;
-}
-body:has(.pond) header .top {
-  width: min(92%, 1560px);
-}
-body:has(.pond) nav button {
-  text-shadow: inherit;
-}
-body:has(.pond) :is(.logo, nav button, .icon) {
-  color: #f7fcfa;
-}
-body:has(.pond) .logo img {
-  filter: brightness(0) invert(94%) sepia(31%) saturate(541%) hue-rotate(321deg);
-}
-body:has(.pond) nav button:is([aria-current], :hover) {
-  color: var(--sun);
-}
-body:has(.pond) .add {
-  background: #04283466;
-  border: 1px solid #fff2ca80;
-  color: var(--pearl);
-  padding-block: 9px;
-  backdrop-filter: blur(8px);
-}
-body:has(.pond) .add:hover {
-  background: var(--sun);
-  color: #103d40;
-}
-body:has(.pond) .icon,
-.motion {
-  background: #0b354a78;
-  border: 1px solid #d4f6ff59;
-  color: white;
-}
-body:has(.pond) .icon:hover,
-.motion:hover:not(:disabled) {
-  background: #234b59;
-  color: var(--sun);
-}
 .motion {
   position: fixed;
   bottom: 20px;
@@ -116,10 +43,6 @@ body:has(.pond) .icon:hover,
 .motion svg {
   width: 16px;
   height: 16px;
-}
-body main:has(.console) {
-  padding: 0;
-  max-width: 1200px;
 }
 .studio,
 .examples,
@@ -419,7 +342,9 @@ body main:has(.console) {
   font-size: 0.73rem;
 }
 .console article {
-  margin-top: 18px;
+  margin: 18px auto 0;
+  max-width: 850px;
+  scroll-margin-top: 22px;
 }
 @media (max-aspect-ratio: 1/1) {
   .console::after {

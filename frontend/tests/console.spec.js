@@ -533,3 +533,43 @@ test("depth marks move with the camera and link to every section", async ({
   await page.locator("nav").getByText("Library").click();
   await expect(page.locator("nav [aria-current]")).toHaveText("Library");
 });
+
+test("the pond theme survives a slow reload and extends to Settings", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const settings = page.getByRole("button", { name: "Settings" });
+  await expect(settings).toBeEnabled();
+  const root = page.locator("html");
+  const background = await root.evaluate(
+    (el) => getComputedStyle(el).backgroundColor,
+  );
+  let release;
+  const delay = new Promise((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/health", async (route) => {
+    await delay;
+    await route.continue();
+  });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  try {
+    await expect(page.getByRole("status")).toContainText("Loading");
+    await expect(root).toHaveCSS("color-scheme", "dark");
+    await expect(root).toHaveCSS("background-color", background);
+    await expect(page.locator("header")).toHaveCSS(
+      "background-color",
+      "rgba(0, 0, 0, 0)",
+    );
+  } finally {
+    release();
+  }
+  await settings.click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toHaveCSS("color-scheme", "dark");
+  await expect(dialog.getByRole("combobox")).toHaveCSS("color-scheme", "dark");
+  await dialog.getByLabel("Passage limit").fill("5");
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await settings.click();
+  await expect(dialog.getByLabel("Passage limit")).toHaveValue("5");
+});

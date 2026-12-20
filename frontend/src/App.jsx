@@ -22,8 +22,6 @@ import DatasetIngestion from "./DatasetIngestion";
 import QueryHistory from "./QueryHistory";
 import VectorExplorer from "./VectorExplorer";
 import Pond from "./Pond";
-import "./pond.css";
-import "./dive.css";
 import { navigate, useDive } from "./dive";
 import { Result } from "./Results";
 
@@ -125,6 +123,7 @@ export default function App() {
             {tabs.map((title) => (
               <button
                 key={title}
+                disabled={!health || locked}
                 aria-current={tab === title ? "location" : undefined}
                 onClick={() => navigate(title)}
               >
@@ -137,7 +136,7 @@ export default function App() {
           </nav>
           <div className="actions">
             <button
-              className="primary add"
+              className="add"
               aria-label="Add document"
               disabled={!health || locked}
               onClick={() => navigate("Library")}
@@ -248,9 +247,6 @@ export default function App() {
                     <X />
                   </button>
                 </div>
-                <p>
-                  {health.embedding_model} · {health.revision?.slice(0, 8)}
-                </p>
                 <label>
                   Answer mode
                   <select
@@ -280,7 +276,9 @@ export default function App() {
                 ) : (
                   <>
                     <label>
-                      Passage limit · {opts.top_k}
+                      <span className="row">
+                        Passage limit <strong>{opts.top_k}</strong>
+                      </span>
                       <input
                         type="range"
                         min="1"
@@ -292,7 +290,10 @@ export default function App() {
                       />
                     </label>
                     <label>
-                      Minimum similarity · {opts.score_threshold.toFixed(2)}
+                      <span className="row">
+                        Minimum similarity{" "}
+                        <strong>{opts.score_threshold.toFixed(2)}</strong>
+                      </span>
                       <input
                         type="range"
                         min={health.score_threshold}
@@ -304,6 +305,17 @@ export default function App() {
                         }
                       />
                     </label>
+                    <small>
+                      Higher similarity filters out weaker matches and may
+                      return fewer passages.
+                    </small>
+                    <details>
+                      <summary>Search model</summary>
+                      <small>
+                        {health.embedding_model}
+                        {health.revision && " · " + health.revision.slice(0, 8)}
+                      </small>
+                    </details>
                     {health.document_model && (
                       <p>
                         Document summaries use {health.document_model} on the
@@ -316,14 +328,11 @@ export default function App() {
                           <input
                             type="checkbox"
                             checked={opts.use_gemini}
-                            disabled={!health.gemini_model}
                             onChange={(e) =>
                               setOpts({ ...opts, use_gemini: e.target.checked })
                             }
                           />{" "}
-                          {health.gemini_model
-                            ? "Use " + health.gemini_model
-                            : "Gemini unavailable"}
+                          Use {health.gemini_model}
                         </label>
                         <p>
                           Enabling Gemini sends the question and matching
