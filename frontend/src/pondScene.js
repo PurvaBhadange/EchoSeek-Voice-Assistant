@@ -142,7 +142,7 @@ export function createPond(canvas, layer) {
     c.globalCompositeOperation = "destination-over";
     if (backdrop) lotus.paint(c, backdrop);
     c.globalCompositeOperation = "source-over";
-    if (backdrop && !paused) lotus.draw(c, backdrop, dt, time);
+    if (backdrop) lotus.draw(c, backdrop, paused ? 0 : dt, time);
     const rendered =
       water.active && backdrop && renderer?.render(canvas, water);
     if (layer.hidden === !!rendered) layer.hidden = !rendered;

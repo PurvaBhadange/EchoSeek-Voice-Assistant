@@ -3,6 +3,9 @@
 const wide = {
   src: "/pond.webp",
   waterX: [580, 1190],
+  // Anchors follow the petal contours in order. Leave the two distant
+  // flowers alone and grow the foreground blooms inward from the banks.
+  bloomAnchors: [[200, 102], null, null, [113, 835], [1630, 832]],
   waterY: [315, 525],
   width: 1672,
   height: 941,
@@ -88,15 +91,30 @@ const tall = {
 // raises the touched edge, then settles when the pointer moves away.
 function parts(paths, flower, layout) {
   const { art, extraX, extraY, scale } = layout;
-  return paths.match(/M[^Z]+Z/g).map((d) => {
+  return paths.match(/M[^Z]+Z/g).map((d, index) => {
     // Each contour stays entirely on one bank, so its initial M identifies it.
     const [x, y] = d.slice(1).split(/\D+/, 2).map(Number);
-    const dx = x >= art.waterX[1] ? extraX : 0;
-    const dy = y >= art.waterY[1] ? extraY : 0;
+    const anchor = flower && art.bloomAnchors?.[index];
+    const growth = anchor ? 0.34 * scale : 0;
+    const [ax, ay] = anchor || [0, 0];
+    const size = scale + growth;
+    const dx = (x >= art.waterX[1] ? extraX : 0) - growth * ax;
+    const dy = (y >= art.waterY[1] ? extraY : 0) - growth * ay;
     const path = new Path2D(d);
     const projected = new Path2D();
-    projected.addPath(path, { a: scale, d: scale, e: dx, f: dy });
-    return { path, projected, dx, dy, flower, lift: 0, speed: 0, x: 0, y: 0 };
+    projected.addPath(path, { a: size, d: size, e: dx, f: dy });
+    return {
+      path,
+      projected,
+      dx,
+      dy,
+      size,
+      flower,
+      lift: 0,
+      speed: 0,
+      x: 0,
+      y: 0,
+    };
   });
 }
 
@@ -168,8 +186,8 @@ export function lotusMask(width, height, water) {
         ? surfaces.find((part) => ctx.isPointInPath(part.projected, x, y))
         : null;
       if (hovered) {
-        hovered.x = (x - hovered.dx) / scale;
-        hovered.y = (y - hovered.dy) / scale;
+        hovered.x = (x - hovered.dx) / hovered.size;
+        hovered.y = (y - hovered.dy) / hovered.size;
         if (tap) hovered.speed = 6;
       }
     },
@@ -178,7 +196,21 @@ export function lotusMask(width, height, water) {
       if (reset) for (const part of surfaces) part.lift = part.speed = 0;
     },
     draw(c, image, dt, time) {
-      for (const part of surfaces) {
+      // Paint back to front so a lifting leaf stays beneath the petals.
+      for (let i = surfaces.length - 1; i >= 0; i--) {
+        const part = surfaces[i];
+        if (part.size > scale) {
+          c.save();
+          c.clip(part.projected);
+          c.drawImage(
+            image,
+            part.dx,
+            part.dy,
+            art.width * part.size,
+            art.height * part.size,
+          );
+          c.restore();
+        }
         const active = hovered === part;
         if (!active && !part.lift && !part.speed) continue;
         const target = active ? 1 + 0.12 * Math.sin(time * 3.4) : 0;
@@ -190,7 +222,7 @@ export function lotusMask(width, height, water) {
         const { x, y, lift, path, flower } = part;
         c.save();
         c.translate(part.dx, part.dy);
-        c.scale(scale, scale);
+        c.scale(part.size, part.size);
         // Keep the original silhouette sealed around the raised texture.
         c.clip(path);
         c.save();

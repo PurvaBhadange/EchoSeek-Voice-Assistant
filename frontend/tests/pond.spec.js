@@ -172,6 +172,10 @@ test.describe("lotuses above the water", () => {
       await page.touchscreen.tap(x, y);
       await expect(pond).not.toHaveAttribute("data-rippling");
     };
+    // Outer petals beyond the original artwork's three foreground blooms.
+    await dry(315, 160);
+    await dry(229, 813);
+    await dry(1445, 767);
     await dry(213, 146);
     await dry(135, 814);
     await dry(73, 781);
