@@ -287,6 +287,10 @@ test("scrolling carries the draft through every depth and returns to Ask", async
   await page.goto("/");
   const field = page.getByRole("textbox", { name: "Question", exact: true });
   await field.fill("Keep my draft");
+  await page.evaluate(() => {
+    window.offsets = [];
+    window.addEventListener("scroll", () => window.offsets.push(scrollY));
+  });
   await expect(page.locator("main > .level")).toHaveCount(4);
   const current = page.locator("nav [aria-current]");
   const offset = await page
@@ -303,6 +307,12 @@ test("scrolling carries the draft through every depth and returns to Ask", async
     page.locator(".underwater").evaluate((c) => Number(c.dataset.depth));
   await expect.poll(depth).toBeGreaterThan(0.42);
   expect(await depth()).toBeLessThan(0.7);
+  // One wheel notch passes through intermediate positions and can reverse.
+  await expect
+    .poll(() => page.evaluate(() => new Set(window.offsets).size))
+    .toBeGreaterThan(2);
+  await page.mouse.wheel(0, -Math.round(offset * 0.56));
+  await expect.poll(depth).toBe(0);
   await page.locator("nav").getByText("History").click();
   await expect(current).toHaveText("History");
   await expect(page.locator("#history-title")).toBeInViewport();
@@ -337,6 +347,8 @@ test("leaving the surface cancels recording without uploading", async ({
 test("each depth keeps swimming at rest and the motion control freezes the water", async ({
   page,
 }) => {
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   await page.waitForSelector(".record");
@@ -384,4 +396,5 @@ test("each depth keeps swimming at rest and the motion control freezes the water
     await expect.poll(capture).not.toEqual(next);
     await motion.click();
   }
+  expect(errors).toEqual([]);
 });

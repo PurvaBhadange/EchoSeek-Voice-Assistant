@@ -1,3 +1,4 @@
+import { wheelGlide } from "./glide";
 import { createDive } from "./underwater";
 import { useEffect, useState } from "react";
 
@@ -35,43 +36,56 @@ export function useDive(ready) {
     if (!ready) return;
     const header = document.querySelector("header");
     const levels = [...document.querySelectorAll(".level")];
-    const scene = createDive(document.querySelector(".underwater"));
+    let glide;
+    const scene = createDive(document.querySelector(".underwater"), (now) =>
+      glide?.advance(now),
+    );
     const root = document.documentElement;
-    let frame;
+    let stops, anchors, threshold, current, previousY;
     function draw() {
-      frame = null;
-      const top = header.offsetHeight;
       const y = window.scrollY;
-      const stops = levels.map(
+      if (previousY === y) return;
+      previousY = y;
+      const depth = depthAt(stops, y);
+      header.style.setProperty("--depth", depth / (stops.length - 1));
+      scene?.seek(depth);
+      const active = Math.max(
+        0,
+        anchors.findLastIndex((top) => top <= y + threshold),
+      );
+      if (current !== active) {
+        current = active;
+        setCurrent(levels[active].id);
+      }
+    }
+    // Read layout on content/viewport changes only. A scroll frame needs
+    // just the offset so the content and the lens share one position.
+    function measure() {
+      const top = header.offsetHeight;
+      root.style.setProperty("--header", top + "px");
+      const y = window.scrollY;
+      anchors = levels.map(
         (level) => level.getBoundingClientRect().top + y - top,
       );
+      stops = anchors.slice();
       const last = stops.length - 1;
-      // Keep the camera moving to the foot of a long document list.
       stops[last] = Math.max(stops[last], root.scrollHeight - innerHeight);
-      const depth = depthAt(stops, y);
-      root.style.setProperty("--header", top + "px");
-      header.style.setProperty("--depth", depth / last);
-      scene?.seek(depth);
-      const active = levels.findLastIndex(
-        (level) =>
-          level.getBoundingClientRect().top <= top + (innerHeight - top) * 0.5,
-      );
-      setCurrent(levels[Math.max(0, active)].id);
+      threshold = (innerHeight - top) * 0.5;
+      previousY = undefined;
+      draw();
     }
-    function schedule() {
-      if (!frame) frame = requestAnimationFrame(draw);
-    }
-    const sizes = new ResizeObserver(schedule);
+    const sizes = new ResizeObserver(measure);
     [header, ...levels].forEach((node) => sizes.observe(node));
-    window.addEventListener("scroll", schedule, { passive: true });
-    window.addEventListener("resize", schedule);
-    draw();
+    measure();
+    if (scene) glide = wheelGlide(draw, scene.request);
+    window.addEventListener("scroll", draw, { passive: true });
+    window.addEventListener("resize", measure);
     return () => {
-      cancelAnimationFrame(frame);
+      glide?.destroy();
       sizes.disconnect();
       scene?.destroy();
-      window.removeEventListener("scroll", schedule);
-      window.removeEventListener("resize", schedule);
+      window.removeEventListener("scroll", draw);
+      window.removeEventListener("resize", measure);
       root.style.removeProperty("--header");
     };
   }, [ready]);

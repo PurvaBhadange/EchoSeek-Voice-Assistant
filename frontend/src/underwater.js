@@ -1,4 +1,4 @@
-import { makeSwimmers } from "./swimmers";
+import { makeSchool } from "./currents";
 
 const { sin, cos, PI } = Math;
 const clamp = (x) => Math.max(0, Math.min(1, x));
@@ -50,11 +50,17 @@ function floorLight() {
 
 // One vertical world, seen from a camera moving down and gently across the
 // pond. Everything uses the same clock even when it leaves the viewport.
-export function createDive(canvas) {
+export function createDive(canvas, beforeFrame) {
   const c = canvas.getContext("2d");
   if (!c) return;
-  const swim = makeSwimmers();
+  const school = makeSchool();
   const glints = floorLight();
+  // Broad light and shade are low-frequency. Composite them once at a
+  // smaller resolution to keep work bounded on large and high-DPI screens.
+  const haze = document.createElement("canvas");
+  haze.width = 224;
+  haze.height = 128;
+  const illumination = haze.getContext("2d");
   const light = new Image();
   let previousDepth;
   const surface = document.querySelectorAll(".pond,.water-layer");
@@ -69,30 +75,6 @@ export function createDive(canvas) {
     camera = 0,
     target = 0;
   let paused = motion.getAttribute("aria-pressed") === "true";
-  let pointerX = -1,
-    pointerY = -1,
-    startled = -10;
-  const fish = [
-    // crossing depth, horizontal station, elevation, size, colour, direction
-    [1, 0.73, 0.46, 0.33, false, 1],
-    [1, 0.81, 0.69, 0.18, true, 1],
-    [1.49, 0.5, 0.44, 0.12, false, -1],
-    [2, 0.26, 0.54, 0.3, true, -1],
-    [2, 0.16, 0.31, 0.14, false, -1],
-    [2.55, 0.69, 0.5, 0.13, true, 1],
-    [3, 0.09, 0.68, 0.14, false, -1],
-    [3, 0.89, 0.41, 0.11, true, 1],
-  ].map(([depth, x, y, size, gold, dir], i) => ({
-    depth,
-    x,
-    y,
-    size,
-    gold,
-    dir,
-    phase: i * 3.3,
-    dx: 0,
-    dy: 0,
-  }));
   function resize() {
     width = canvas.clientWidth;
     height = canvas.clientHeight;
@@ -100,20 +82,20 @@ export function createDive(canvas) {
     scale = Math.min(
       devicePixelRatio,
       2,
-      Math.sqrt(1900000 / (width * height)),
+      Math.sqrt(1070000 / (width * height)),
     );
     canvas.width = Math.round(width * scale);
     canvas.height = Math.round(height * scale);
     c.setTransform(scale, 0, 0, scale, 0, 0);
     request();
   }
-  function paintLight(t, x, y) {
+  function paintLight(c, t, x, y) {
     c.save();
     c.translate(x, y);
-    c.globalCompositeOperation = "screen";
+
     const span = height - y;
     // Moving surface facets focus the light into broad, tapering shafts.
-    for (let i = 0; i < 11; i++) {
+    for (let i = 0; i < 7; i++) {
       const angle = (i - 3) * 0.087 + 0.045 * sin(0.37 * t + i * 1.7);
       c.save();
       c.rotate(angle);
@@ -181,60 +163,9 @@ export function createDive(canvas) {
       }
     }
   }
-  function koi(t, dt) {
-    for (const f of fish) {
-      const { depth, x, y, size, gold, dir, phase } = f;
-      const cycle = t * (0.38 + size * 0.21) + phase;
-      const perspective = 1 + 0.105 * sin(cycle);
-      const station = mobile ? 0.5 + (x - 0.5) * 0.74 : x;
-      const row = mobile && depth <= 2 ? 0.242 + (y - 0.45) * 0.56 : y;
-      const length =
-        Math.min(width * (mobile ? 1.43 : 1), height * 1.82) *
-        size *
-        perspective;
-      const px =
-        (station + dir * (0.061 * cos(cycle) + 0.02 * sin(cycle * 0.73))) *
-        width;
-      const py =
-        (row +
-          (depth - camera) * (1.04 + size * 0.46) +
-          0.046 * sin(cycle * 1.32)) *
-        height;
-      if (Math.abs(py - height * 0.5) > height * 0.5 + length * 0.6) continue;
-      const awayX = px - pointerX,
-        awayY = py - pointerY;
-      const d = Math.hypot(awayX, awayY) || 1;
-      const force =
-        clamp(1 - d / (length * 0.64 + 85)) *
-        clamp(1 - (clock - startled) / 1.45);
-      const follow = 1 - Math.exp(-dt * (force > 0 ? 6 : 1.45));
-      f.dx += (((force * awayX) / d) * length * 0.87 - f.dx) * follow;
-      f.dy += (((force * awayY) / d) * length * 0.63 - f.dy) * follow;
-      const turn = sin(cycle * 0.93) * 0.45;
-      const angle =
-        0.17 * sin(cycle + 0.45) +
-        0.055 * sin(t * 1.21 + phase) -
-        ((dir * f.dy) / length) * 0.45;
-      c.save();
-      c.globalAlpha = (0.87 + 0.1 * sin(cycle)) * (size < 0.15 ? 0.72 : 1);
-      c.translate(px + f.dx, py + f.dy);
-      c.scale(dir, 1);
-      swim(
-        c,
-        0,
-        0,
-        length,
-        angle,
-        t * (3.1 + size * 2) + phase + force * 2,
-        gold,
-        turn,
-      );
-      c.restore();
-    }
-  }
   function suspended(t) {
     c.save();
-    for (let i = 0; i < 300; i++) {
+    for (let i = 0; i < 186; i++) {
       const z = 0.4 + seed(i + 10) * 1.4;
       const a = seed(i + 30) * 2 * PI;
       const x = width * seed(i) + 14 * z * sin(a + t * 0.32);
@@ -328,15 +259,29 @@ export function createDive(canvas) {
       : 0.5;
     const ox = (width - mapWidth) * pan;
     const oy = (height - mapHeight) * descent;
-    c.clearRect(0, 0, width, height);
+    if (!light.naturalWidth) c.clearRect(0, 0, width, height);
     if (light.naturalWidth) c.drawImage(light, ox, oy, mapWidth, mapHeight);
-    paintLight(t, ox + 0.81 * mapWidth, oy + 0.03 * mapHeight);
+
     const floor = oy + mapHeight - 0.42 * height;
     if (floor < height) glints(c, t, width, height, floor);
     shoals(t);
-    koi(t, dt);
+    school.draw(c, width, height, mobile, camera, dt);
     grass(t);
     suspended(t);
+    illumination.setTransform(
+      haze.width / width,
+      0,
+      0,
+      haze.height / height,
+      0,
+      0,
+    );
+    illumination.clearRect(0, 0, width, height);
+    paintLight(illumination, t, ox + 0.81 * mapWidth, oy + 0.03 * mapHeight);
+    shadeWater(illumination);
+    c.drawImage(haze, 0, 0, width, height);
+  }
+  function shadeWater(c) {
     if (!mobile) {
       const left = 1 - smooth((camera - 1.15) / 0.65);
       const shade = c.createRadialGradient(
@@ -366,12 +311,11 @@ export function createDive(canvas) {
   }
   function tick(now) {
     frame = 0;
-    if (!paused && target === camera && now - last < 30) return request();
+    beforeFrame(now);
     const dt = Math.min(0.07, (now - last) * 0.001);
     last = now;
     if (!paused) clock += dt;
-    camera += (target - camera) * (paused ? 1 : 1 - Math.exp(-dt * 13));
-    if (Math.abs(target - camera) < 0.0003) camera = target;
+    camera = target;
     const submerged = smooth((camera - 0.09) / 0.57);
     if (previousDepth !== camera) {
       previousDepth = camera;
@@ -386,16 +330,14 @@ export function createDive(canvas) {
       }
     }
     if (submerged > 0) paint(paused ? 0 : dt);
-    if (target !== camera || (!paused && submerged > 0)) request();
+    if (!paused && submerged > 0) request();
   }
   function request() {
     if (!frame && !document.hidden) frame = requestAnimationFrame(tick);
   }
   function disturb(event) {
     if (paused || camera < 0.6) return;
-    pointerX = event.clientX;
-    pointerY = event.clientY;
-    startled = clock;
+    school.disturb(event.clientX, event.clientY);
   }
   function pause() {
     previousDepth = undefined;
@@ -413,6 +355,7 @@ export function createDive(canvas) {
   document.addEventListener("visibilitychange", request);
   resize();
   return {
+    request,
     seek(depth) {
       target = depth;
       request();
