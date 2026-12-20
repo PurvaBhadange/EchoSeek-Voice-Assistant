@@ -45,6 +45,7 @@ const Pond = forwardRef(function Pond({ active }, ref) {
     const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
     const change = () => setPaused(preference.matches);
     preference.addEventListener("change", change);
+    change(); // Catch preference changes between render and subscription.
     const pond = createPond(surface.current, layer.current);
     scene.current = pond;
     return () => {

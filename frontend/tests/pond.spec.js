@@ -150,9 +150,9 @@ test("a finger can start a fresh wake after holding still", async ({
   await expect(page.getByLabel("Start recording")).toBeEnabled();
 });
 
-test.describe("flowers above the water", () => {
+test.describe("lotuses above the water", () => {
   test.use({ hasTouch: true });
-  test("petals stay dry on click, hover and touch after rotating the pond", async ({
+  test("petals and leaves stay dry on click, hover and touch after rotating the pond", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1672, height: 941 });
@@ -177,6 +177,14 @@ test.describe("flowers above the water", () => {
     await dry(73, 781);
     await dry(1577, 778);
     await dry(1633, 733);
+    await dry(65, 230);
+    await dry(235, 275);
+    await dry(1518, 115);
+    await dry(1630, 616);
+    await dry(1460, 755);
+    await dry(1451, 910);
+    await dry(273, 861);
+    await dry(93, 683);
     await page.mouse.click(256, 781);
     await expect(pond).toHaveAttribute("data-rippling");
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -192,6 +200,10 @@ test.describe("flowers above the water", () => {
     );
     await dry(27, 135);
     await dry(363, 769);
+    await dry(53, 121);
+    await dry(12, 163);
+    await dry(328, 780);
+    await dry(375, 814);
     await page.touchscreen.tap(340, 714);
     await expect(pond).toHaveAttribute("data-rippling");
   });

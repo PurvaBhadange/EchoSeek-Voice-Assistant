@@ -1,4 +1,4 @@
-import { flowerMask } from "./flowers.js";
+import { lotusMask } from "./flowers.js";
 import { createRenderer } from "./refraction.js";
 import { drawKoi } from "./koi.js";
 import { createWater, createRefraction } from "./water.js";
@@ -115,7 +115,7 @@ export function createPond(canvas, layer) {
     last = 0,
     time = 0,
     paused = false;
-  let water, refract, backdrop, shore, flowers;
+  let water, refract, backdrop, shore, lotus;
   const image = new Image();
   image.onload = () => {
     backdrop = image;
@@ -166,8 +166,8 @@ export function createPond(canvas, layer) {
     fish = school(w, h);
     water = createWater(w, h);
     setResolution();
-    flowers = flowerMask(w, h, water);
-    const { src } = flowers;
+    lotus = lotusMask(w, h, water);
+    const { src } = lotus;
     if (image.getAttribute("src") !== src) image.src = src;
     c.save();
     c.scale(w, h);
@@ -223,7 +223,7 @@ export function createPond(canvas, layer) {
     impact(x, y, power = 1) {
       if (paused) return;
       [x, y] = local(x, y, canvas.getBoundingClientRect());
-      if (flowers.covers(x, y)) return;
+      if (lotus.covers(x, y)) return;
       water.disturb(x, y, power);
       canvas.setAttribute("data-rippling", "");
       scatter(fish, x, y, power);
@@ -233,7 +233,7 @@ export function createPond(canvas, layer) {
       const box = canvas.getBoundingClientRect();
       [x0, y0] = local(x0, y0, box);
       [x, y] = local(x, y, box);
-      if (flowers.covers(x0, y0) || flowers.covers(x, y)) return;
+      if (lotus.covers(x0, y0) || lotus.covers(x, y)) return;
       water.trail(x0, y0, x, y);
       if (water.active) canvas.setAttribute("data-rippling", "");
     },
