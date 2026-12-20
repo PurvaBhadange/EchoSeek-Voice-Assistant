@@ -2,6 +2,8 @@
 // hit test and the wave grid tied to the same image as the pond is resized.
 const wide = {
   src: "/pond.webp",
+  waterX: [580, 1190],
+  waterY: [315, 525],
   width: 1672,
   height: 941,
   // Follow the clefts in the pads so the visible water stays interactive.
@@ -57,6 +59,8 @@ const wide = {
 };
 const tall = {
   src: "/pond-tall.webp",
+  waterX: [175, 755],
+  waterY: [360, 1360],
   width: 941,
   height: 1672,
   leaves: `
@@ -82,21 +86,55 @@ const tall = {
 
 // Each closed contour is a separate floating surface. A damped spring
 // raises the touched edge, then settles when the pointer moves away.
-function parts(paths, flower) {
-  return paths.match(/M[^Z]+Z/g).map((d) => ({
-    path: new Path2D(d),
-    flower,
-    lift: 0,
-    speed: 0,
-    x: 0,
-    y: 0,
-  }));
+function parts(paths, flower, layout) {
+  const { art, horizontal, extra, scale } = layout;
+  const end = (horizontal ? art.waterX : art.waterY)[1];
+  return paths.match(/M[^Z]+Z/g).map((d) => {
+    // Each contour stays entirely on one bank, so its initial M identifies it.
+    const [x, y] = d.slice(1).split(/\D+/, 2).map(Number);
+    const shift = (horizontal ? x : y) >= end ? extra : 0;
+    const dx = horizontal ? shift : 0,
+      dy = horizontal ? 0 : shift;
+    const path = new Path2D(d);
+    const projected = new Path2D();
+    projected.addPath(path, { a: scale, d: scale, e: dx, f: dy });
+    return { path, projected, dx, dy, flower, lift: 0, speed: 0, x: 0, y: 0 };
+  });
+}
+
+// Keep the banks at one scale. Only the unobstructed water between them
+// absorbs the difference between the artwork and the viewport aspect ratios.
+export function pondLayout(width, height) {
+  const art = width > height ? wide : tall;
+  const scale = Math.min(
+    height / art.height,
+    width / (art === tall ? 480 : art.width),
+  );
+  const horizontal = height <= art.height * scale + 0.001;
+  const [start, end] = horizontal ? art.waterX : art.waterY;
+  const size = horizontal ? art.width : art.height;
+  const extra = (horizontal ? width : height) - size * scale;
+  const cuts = [0, start, end, size];
+  const dest = [0, start * scale, end * scale + extra, size * scale + extra];
+  const slices = [0, 1, 2].map((i) => {
+    const length = cuts[i + 1] - cuts[i],
+      span = dest[i + 1] - dest[i];
+    return horizontal
+      ? [cuts[i], 0, length, art.height, dest[i], 0, span, height]
+      : [0, cuts[i], art.width, length, 0, dest[i], width, span];
+  });
+  return { art, scale, horizontal, extra, slices };
 }
 
 export function lotusMask(width, height, water) {
-  const art = width > height ? wide : tall;
-  const cover = new Path2D(art.petals + art.leaves);
-  const surfaces = [...parts(art.petals, true), ...parts(art.leaves, false)];
+  const layout = pondLayout(width, height);
+  const { art, scale, slices } = layout;
+  const cover = new Path2D();
+  const surfaces = [
+    ...parts(art.petals, true, layout),
+    ...parts(art.leaves, false, layout),
+  ];
+  for (const part of surfaces) cover.addPath(part.projected);
   let hovered;
   const mask = document.createElement("canvas");
   mask.width = water.cols;
@@ -106,28 +144,27 @@ export function lotusMask(width, height, water) {
   // for the neighbouring samples used by both refraction renderers.
   ctx.save();
   ctx.translate(2.5, 2.5);
-  const sx = width / (art.width * water.cell),
-    sy = height / (art.height * water.cell);
-  ctx.scale(sx, sy);
+  ctx.scale(1 / water.cell, 1 / water.cell);
   ctx.fill(cover);
-  ctx.lineWidth = 2.5 / Math.min(sx, sy);
+  ctx.lineWidth = 2.5 * water.cell;
   ctx.lineJoin = "round";
   ctx.stroke(cover);
   ctx.restore();
   water.setCover(ctx.getImageData(0, 0, mask.width, mask.height).data);
-  ctx.lineWidth = 5;
+  ctx.lineWidth = 5 * scale;
   ctx.lineJoin = "round";
   return {
     src: art.src,
+    paint(c, image) {
+      for (const slice of slices) c.drawImage(image, ...slice);
+    },
     point(x, y, tap = false) {
-      const px = (x * art.width) / width,
-        py = (y * art.height) / height;
-      hovered = ctx.isPointInPath(cover, px, py)
-        ? surfaces.find((part) => ctx.isPointInPath(part.path, px, py))
+      hovered = ctx.isPointInPath(cover, x, y)
+        ? surfaces.find((part) => ctx.isPointInPath(part.projected, x, y))
         : null;
       if (hovered) {
-        hovered.x = px;
-        hovered.y = py;
+        hovered.x = (x - hovered.dx) / scale;
+        hovered.y = (y - hovered.dy) / scale;
         if (tap) hovered.speed = 6;
       }
     },
@@ -147,7 +184,8 @@ export function lotusMask(width, height, water) {
         if (part.lift <= 0) continue;
         const { x, y, lift, path, flower } = part;
         c.save();
-        c.scale(width / art.width, height / art.height);
+        c.translate(part.dx, part.dy);
+        c.scale(scale, scale);
         // Keep the original silhouette sealed around the raised texture.
         c.clip(path);
         c.save();
@@ -174,11 +212,7 @@ export function lotusMask(width, height, water) {
       }
     },
     covers(x, y) {
-      const px = (x * art.width) / width,
-        py = (y * art.height) / height;
-      return (
-        ctx.isPointInPath(cover, px, py) || ctx.isPointInStroke(cover, px, py)
-      );
+      return ctx.isPointInPath(cover, x, y) || ctx.isPointInStroke(cover, x, y);
     },
   };
 }

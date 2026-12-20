@@ -9,14 +9,14 @@ const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
 const wide = [
   [0.212, 0.335, 1.06, 0.58, 0],
   [0.145, 0.48, 0.72, -0.8, 1],
-  [0.28, 0.59, 0.88, -2.1, 2],
+  [0.235, 0.585, 0.88, -2.1, 2],
   [0.12, 0.68, 1.02, -0.65, 3],
   [0.752, 0.39, 0.8, 2.4, 1],
   [0.84, 0.28, 1.12, 1.92, 5],
-  [0.78, 0.62, 1.08, -1.15, 0],
+  [0.805, 0.62, 1.08, -1.15, 0],
   [0.9, 0.54, 0.75, 1.7, 4],
-  [0.38, 0.85, 0.66, -0.6, 1],
-  [0.65, 0.84, 0.78, -2.55, 3],
+  [0.315, 0.87, 0.66, -0.6, 1],
+  [0.69, 0.86, 0.78, -2.55, 3],
 ];
 const tall = [
   [0.25, 0.38, 0.8, -0.34, 0],
@@ -126,7 +126,9 @@ export function createPond(canvas, layer) {
     for (const f of fish) {
       // Swim deeper beneath the text so the question stays legible.
       const edge = Math.abs(f.x / w - 0.5);
-      const opacity = clamp((edge - 0.09) * 5.8, 0.16, 1);
+      const nearForm = clamp(1.9 - Math.abs(f.y / h - 0.69) * 7, 0, 1);
+      const fade = 0.09 + (Math.min(0.31, 320 / w) - 0.09) * nearForm;
+      const opacity = clamp((edge - fade) * 7, 0.12, 1);
       c.globalAlpha = (0.91 + 0.08 * Math.sin(f.phase * 0.35)) * opacity;
       drawKoi(c, f);
     }
@@ -138,7 +140,7 @@ export function createPond(canvas, layer) {
     c.fillRect(0, 0, 1, 1);
     c.restore();
     c.globalCompositeOperation = "destination-over";
-    if (backdrop) c.drawImage(backdrop, 0, 0, w, h);
+    if (backdrop) lotus.paint(c, backdrop);
     c.globalCompositeOperation = "source-over";
     if (backdrop && !paused) lotus.draw(c, backdrop, dt, time);
     const rendered =
@@ -169,7 +171,10 @@ export function createPond(canvas, layer) {
     setResolution();
     lotus = lotusMask(w, h, water);
     const { src } = lotus;
-    if (image.getAttribute("src") !== src) image.src = src;
+    if (image.getAttribute("src") !== src) {
+      backdrop = null;
+      image.src = src;
+    }
     c.save();
     c.scale(w, h);
     shore = c.createRadialGradient(

@@ -369,7 +369,7 @@
 }
 @media (max-width: 735px) {
   .studio {
-    padding-top: clamp(43px, 8vh, 80px);
+    padding-top: clamp(24px, 20svh - 106px, 80px);
   }
   .studio h1 {
     font-size: clamp(2.55rem, 12vw, 4.5rem);
@@ -381,11 +381,11 @@
   }
   .voice-zone {
     width: 82px;
-    margin-top: clamp(46px, 7vh, 68px);
+    margin-top: clamp(26px, 18svh - 94px, 68px);
   }
   .caption {
     font-size: 0.88rem;
-    margin-top: 35px;
+    margin-top: clamp(20px, 12svh - 66px, 35px);
   }
   .question {
     margin-top: 20px;
@@ -419,6 +419,7 @@
     gap: 7px;
   }
   .fine {
+    margin-block: clamp(8px, 15svh - 92px, 36px) 8px;
     padding-inline: 26px;
     align-items: flex-start;
   }
@@ -437,8 +438,5 @@
   }
   .preferences select {
     padding-left: 0;
-  }
-  .studio {
-    padding-top: 42px;
   }
 }

@@ -294,3 +294,36 @@ test("hover lifts a bloom and a lily pad without disturbing the water", async ({
   await page.waitForTimeout(250);
   expect(await sample(213, 146)).toEqual(still);
 });
+
+test("pond banks keep the artwork ratio and the Ask controls fit the screen", async ({
+  page,
+}) => {
+  const { pondLayout } = await import("../src/flowers.js");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await expect(page.locator("#Ask .question")).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  for (const [width, height] of [
+    [1520, 727],
+    [1890, 910],
+    [1366, 640],
+    [1024, 768],
+    [390, 844],
+    [360, 740],
+  ]) {
+    await page.setViewportSize({ width, height });
+    const { slices } = pondLayout(width, height);
+    for (const bank of [slices[0], slices[2]]) {
+      expect(bank[6] / bank[7]).toBeCloseTo(bank[2] / bank[3], 5);
+    }
+    await expect
+      .poll(() =>
+        page
+          .locator("#Ask .dive-link")
+          .evaluate((el) => el.getBoundingClientRect().bottom),
+      )
+      .toBeLessThanOrEqual(height);
+    const box = await page.locator("#Ask .question").boundingBox();
+    expect(Math.abs(box.x + box.width / 2 - width / 2)).toBeLessThan(2);
+  }
+});
