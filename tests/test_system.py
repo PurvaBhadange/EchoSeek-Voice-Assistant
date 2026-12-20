@@ -756,3 +756,14 @@ Python, XGBoost, React
     client.post(V + "ingest", data={"text": "MIRA LEE\nExperience\nDeveloper"})
     assert ask("Who is Mira?")["mode"] == "no_evidence"
     assert "Data Analyst" in ask("Who is Mira?", document_id=doc["id"])["answer"]
+
+
+def test_render_memory_defaults(monkeypatch):
+    monkeypatch.delenv("WHISPER_ENABLED", raising=False)
+    monkeypatch.setenv("RENDER_EXTERNAL_HOSTNAME", "echoseek-voice-assistant.onrender.com")
+    assert not Settings(_env_file=None).whisper_enabled
+    monkeypatch.setenv("WHISPER_ENABLED", "true")
+    assert Settings(_env_file=None).whisper_enabled
+    monkeypatch.delenv("WHISPER_ENABLED")
+    monkeypatch.delenv("RENDER_EXTERNAL_HOSTNAME")
+    assert Settings(_env_file=None).whisper_enabled

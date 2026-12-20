@@ -61,7 +61,7 @@ Copy [.env.example](.env.example) to `.env` at the repository root and restart t
 | `OLLAMA_URL`, `OLLAMA_MODEL` | Private Ollama base URL and model tag. Default model is `qwen2.5:1.5b`. An empty URL disables General AI. |
 | `OLLAMA_SUMMARIES` | Set true to send retrieved passages and the question to that Ollama server for document summaries. Defaults to false. |
 | `WEB_HOSTS` | Trusted public hostnames such as `["docs.python.org"]`. Empty by default. |
-| `WHISPER_ENABLED` | Defaults to true. Set false to skip loading the server speech model on resource-limited hosts. No API key is needed. |
+| `WHISPER_ENABLED` | Defaults to false on the original 512 MiB Render service and true elsewhere. Set false to skip loading the server speech model on resource-limited hosts. No API key is needed. |
 | `SARVAM_API_KEY` | Enables Sarvam on supported devices. Selecting it and stopping the recording sends up to 30 seconds of mono PCM WAV for transcription. |
 | `GEMINI_API_KEY` and `GEMINI_MODEL` | Enable the Gemini switch in Settings. When enabled, questions and matching excerpts are sent to Google. Choose a model available to your account. |
 | `TOP_K` and `SCORE_THRESHOLD` | Default to 3 and 0.80. Tune with labelled examples for your own corpus. |

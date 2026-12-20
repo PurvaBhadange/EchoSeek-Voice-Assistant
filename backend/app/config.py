@@ -8,6 +8,10 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 ROOT = Path(__file__).resolve().parents[2]
 
 
+def original_render_service():
+    return os.getenv("RENDER_EXTERNAL_HOSTNAME") == "echoseek-voice-assistant.onrender.com"
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=ROOT / ".env", extra="ignore", env_ignore_empty=True)
     environment: Literal["local", "production"] = "local"
@@ -23,7 +27,9 @@ class Settings(BaseSettings):
     gemini_api_key: SecretStr = SecretStr("")
     sarvam_api_key: SecretStr = SecretStr("")
     gemini_model: str = Field("gemini-3.6-flash", pattern=r"^[a-zA-Z0-9.-]+$")
-    whisper_enabled: bool = True
+    # The original Render instance has 512 MiB. Keep E5 resident and let
+    # the frontend offer browser/Sarvam dictation instead of loading Whisper.
+    whisper_enabled: bool = Field(default_factory=lambda: not original_render_service())
     sarvam_model: Literal["saaras:v3"] = "saaras:v3"
     top_k: int = Field(3, ge=1, le=10)
     score_threshold: float = Field(0.80, ge=0, le=1)
@@ -44,10 +50,7 @@ class Settings(BaseSettings):
         if self.chunk_overlap >= self.chunk_size / 2:
             raise ValueError("Overlap must be less than half the chunk size")
         # Restrict the original Render service's legacy wildcard to its own UI.
-        if (
-            self.cors_origins == ["*"]
-            and os.getenv("RENDER_EXTERNAL_HOSTNAME") == "echoseek-voice-assistant.onrender.com"
-        ):
+        if self.cors_origins == ["*"] and original_render_service():
             self.cors_origins = ["https://echo-seek-voice-assistant.vercel.app"]
         if "*" in self.cors_origins:
             raise ValueError("List allowed origins explicitly")
