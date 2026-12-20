@@ -25,6 +25,12 @@ export function createWater(width, height) {
     }
   }
 
+  function setCover(rgba) {
+    for (let i = 0; i < size; i++) {
+      if (rgba[4 * i + 3]) damping[i] = 0;
+    }
+  }
+
   function push(x, y, radius, power) {
     const cx = x / cell + 2,
       cy = y / cell + 2,
@@ -42,6 +48,7 @@ export function createWater(width, height) {
         const d = ((k - cx) ** 2 + (j - cy) ** 2) / (r * r);
         // Water displaced at the centre rises around the moving finger.
         const i = j * cols + k;
+        if (!damping[i]) continue;
         velocity[i] = Math.max(
           -3,
           Math.min(3, velocity[i] - power * (1 - d) * Math.exp(-d)),
@@ -113,6 +120,7 @@ export function createWater(width, height) {
     cols,
     rows,
     cell,
+    setCover,
     disturb,
     trail,
     advance,

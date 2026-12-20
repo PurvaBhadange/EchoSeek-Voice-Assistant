@@ -1,3 +1,4 @@
+import { flowerMask } from "./flowers.js";
 import { createRenderer } from "./refraction.js";
 import { drawKoi } from "./koi.js";
 import { createWater, createRefraction } from "./water.js";
@@ -114,7 +115,7 @@ export function createPond(canvas, layer) {
     last = 0,
     time = 0,
     paused = false;
-  let water, refract, backdrop, shore;
+  let water, refract, backdrop, shore, flowers;
   const image = new Image();
   image.onload = () => {
     backdrop = image;
@@ -165,7 +166,8 @@ export function createPond(canvas, layer) {
     fish = school(w, h);
     water = createWater(w, h);
     setResolution();
-    const src = w > h ? "/pond.webp" : "/pond-tall.webp";
+    flowers = flowerMask(w, h, water);
+    const { src } = flowers;
     if (image.getAttribute("src") !== src) image.src = src;
     c.save();
     c.scale(w, h);
@@ -208,6 +210,11 @@ export function createPond(canvas, layer) {
       frame = requestAnimationFrame(loop);
     }
   }
+  // During the dive the canvas is scaled about its centre. Convert
+  // pointer positions back to the local CSS pixels used by the simulation.
+  function local(x, y, box) {
+    return [((x - box.left) * w) / box.width, ((y - box.top) * h) / box.height];
+  }
   resize();
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
@@ -215,12 +222,18 @@ export function createPond(canvas, layer) {
   return {
     impact(x, y, power = 1) {
       if (paused) return;
+      [x, y] = local(x, y, canvas.getBoundingClientRect());
+      if (flowers.covers(x, y)) return;
       water.disturb(x, y, power);
       canvas.setAttribute("data-rippling", "");
       scatter(fish, x, y, power);
     },
     trail(x0, y0, x, y) {
       if (paused) return;
+      const box = canvas.getBoundingClientRect();
+      [x0, y0] = local(x0, y0, box);
+      [x, y] = local(x, y, box);
+      if (flowers.covers(x0, y0) || flowers.covers(x, y)) return;
       water.trail(x0, y0, x, y);
       if (water.active) canvas.setAttribute("data-rippling", "");
     },

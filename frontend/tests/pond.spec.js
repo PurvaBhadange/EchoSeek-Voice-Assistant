@@ -146,3 +146,42 @@ test("a finger can start a fresh wake after holding still", async ({
   await touch("touchEnd");
   await expect(page.getByLabel("Start recording")).toBeEnabled();
 });
+
+test.describe("flowers above the water", () => {
+  test.use({ hasTouch: true });
+  test("petals stay dry on click, hover and touch after rotating the pond", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1672, height: 941 });
+    await page.goto("/");
+    const pond = page.locator(".pond");
+    await expect(pond).toBeVisible();
+    const dry = async (x, y) => {
+      // Verify this is a real pond interaction, not a click intercepted by UI.
+      expect(
+        await pond.evaluate(
+          (node, [x, y]) => document.elementFromPoint(x, y) === node,
+          [x, y],
+        ),
+      ).toBe(true);
+      await page.mouse.click(x, y);
+      await expect(pond).not.toHaveAttribute("data-rippling");
+      await page.touchscreen.tap(x, y);
+      await expect(pond).not.toHaveAttribute("data-rippling");
+    };
+    await dry(213, 146);
+    await dry(135, 814);
+    await dry(73, 781);
+    await dry(1577, 778);
+    await dry(1633, 733);
+    await page.mouse.click(256, 781);
+    await expect(pond).toHaveAttribute("data-rippling");
+    await page.getByLabel("Pause pond animation").click();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByLabel("Play pond animation").click();
+    await dry(27, 135);
+    await dry(363, 769);
+    await page.touchscreen.tap(340, 714);
+    await expect(pond).toHaveAttribute("data-rippling");
+  });
+});
