@@ -1,0 +1,152 @@
+"""Select short, attributable evidence for questions about work and projects."""
+
+import re
+from itertools import groupby
+
+from app.core.hybrid import STOP, Hit, terms
+
+PERSONAL = re.compile(
+    r"\b(?:my|mine|our|i (?:have|used|worked|built)|(?:do|did|have|am) i)\b"
+    r"|(?:मेरी|मेरे|मेरा|मैंने|मुझे)\s",
+    re.IGNORECASE,
+)
+PROJECT = {"project", "projects", "portfolio"}
+STACK = {"technology", "technologies", "stack", "tools", "frameworks", "libraries"}
+ROLES = re.compile(
+    r"\b(?:intern(?:ship)?|engineer|developer|analyst|scientist|consultant|"
+    r"worked|implemented|built|trained|deployed|developed|designed|managed)\b",
+    re.IGNORECASE,
+)
+QUESTION_WORDS = (
+    "i do did does have has had used use uses using work worked with on "
+    "show list tell me about demonstrate demonstrates highlight skill skills experience "
+    "relevant professional practical hands background can you please from resume cv "
+    "tech were built include showcase"
+)
+FILLER = STOP | PROJECT | STACK | set(QUESTION_WORDS.split())
+HEADER = re.compile(
+    r"^(?:skills?|languages?|education|projects|experience|"
+    r"technical skills|databases|tools|backend|programming languages)\b",
+    re.IGNORECASE,
+)
+
+
+def intent(query):
+    words = set(terms(query))
+    personal = bool(PERSONAL.search(query))
+    if words & PROJECT and not words & STACK and (personal or "projects" in words):
+        kind = "projects"
+    elif words & STACK and words & {"used", "uses", "use", "using", "stack", "built", "in", "for"}:
+        kind = "stack"
+    elif personal and "experience" in words:
+        kind = "experience"
+    else:
+        return None
+    anchors = words - FILLER
+    if kind == "stack" and not anchors:
+        return None
+    return kind, anchors
+
+
+def concepts(text):
+    words = set(terms(text))
+    if "ml" in words:
+        words.update(("machine", "learning"))
+    if {"machine", "learning"} <= words:
+        words.add("ml")
+    return words
+
+
+def windows(text, kind, anchors):
+    # Keep the heading attached to its evidence, but stop before the next bullet.
+    for block in re.split(r"[•◦]|\n\s*[-*]\s+", text):
+        lines = list(re.finditer(r"[^\n]+", block))
+        for i, line in enumerate(lines):
+            heading = line.group().strip()
+            if not heading or len(heading) > 400 or HEADER.search(heading):
+                continue
+            if kind == "experience":
+                if not ROLES.search(heading):
+                    continue
+                first = i
+                if i and len(lines[i - 1].group()) < 80 and not HEADER.search(lines[i - 1].group()):
+                    first -= 1
+                    if (
+                        first
+                        and lines[first].group().strip().lower() in {"remote", "hybrid", "onsite"}
+                        and not HEADER.search(lines[first - 1].group())
+                    ):
+                        first -= 1
+                end = line.end()
+                if i + 1 < len(lines) and re.search(r"\b(?:19|20)\d\d\b", lines[i + 1].group()):
+                    end = lines[i + 1].end()
+                quote = block[lines[first].start() : end].strip()
+            else:
+                # A project heading plus a nearby tool list, or a prose statement.
+                named = re.search(r"\s[–—|-]\s|\bproject\b", heading, re.IGNORECASE)
+                prose = re.search(
+                    r"\b(?:uses?|used|built with|powered by|written in)\b", heading, re.IGNORECASE
+                )
+                if not (named or prose or (kind == "stack" and anchors <= concepts(heading))):
+                    continue
+                end = line.end()
+                if i + 1 < len(lines) and not prose:
+                    following = lines[i + 1].group().strip()
+                    if not HEADER.search(following) and (
+                        "," in following
+                        or re.match(r"(?:tech|stack|tools|built with)", following, re.IGNORECASE)
+                    ):
+                        end = lines[i + 1].end()
+                quote = block[line.start() : end].strip()
+                if (
+                    not prose
+                    and "," not in quote
+                    and not re.search(r"stack:|built with", quote, re.IGNORECASE)
+                ):
+                    continue
+                if kind == "stack" and not anchors <= concepts(heading):
+                    continue
+            if len(quote) <= 400 and anchors <= concepts(quote):
+                yield quote
+
+
+def documents(chunks):
+    """Rejoin stored overlap for adjacent lines split across chunks of the same file."""
+    for _, group in groupby(chunks, key=lambda chunk: chunk.passage_id):
+        first, *remaining = group
+        parts = [first.text]
+        end = first.start + len(first.text)
+        for chunk in remaining:
+            if chunk.start > end:
+                # Whitespace between chunks was stripped during ingestion. Never
+                # fabricate that text or cite a quote spanning the missing gap.
+                yield first, "".join(parts)
+                first, parts = chunk, []
+            parts.append(chunk.text[max(0, end - chunk.start) :])
+            end = chunk.start + len(chunk.text)
+        yield first, "".join(parts)
+
+
+def focused_hits(index, request, engine, vector, k, threshold):
+    """Rescore bounded source spans, including ones buried inside low-scoring chunks."""
+    kind, anchors = request
+    candidates = {}
+    for chunk, text in documents(index.chunks):
+        for quote in windows(text, kind, anchors):
+            if engine.fits(quote):
+                candidates.setdefault(quote, (chunk, chunk.start + text.index(quote)))
+            if len(candidates) >= 16:
+                break
+        if len(candidates) >= 16:
+            break
+    if not candidates:
+        return []
+    scores = engine.embed_passages(list(candidates)) @ vector
+    hits = []
+    for (quote, (chunk, start)), score in zip(candidates.items(), scores, strict=True):
+        if score >= threshold:
+            span = chunk.model_copy(
+                update={"text": quote, "start": start, "chunk_id": f"{chunk.passage_id}:{start}"}
+            )
+            hits.append(Hit(chunk=span, score=float(score)))
+    return sorted(hits, key=lambda hit: hit.score, reverse=True)[:k]

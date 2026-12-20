@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from time import perf_counter
 from uuid import uuid4
 
+from app.core.evidence import intent
 from app.core.guardrails import AMBIGUOUS, BLOCKED, source, validated_sources
 from app.core.hybrid import excerpt
 from app.services.llm_service import general_answer, generate
@@ -22,7 +23,9 @@ class Pipeline:
         self.store = store
         self.client = client
 
-    async def retrieve(self, owner, query, k, threshold, latency, document_id=None):
+    async def retrieve(
+        self, owner, query, k, threshold, latency, document_id=None, answering=False
+    ):
         if not self.store.engine.fits(query, "query"):
             raise ValueError("Question exceeds 512 tokens. Please shorten it.")
         start = perf_counter()
@@ -30,7 +33,7 @@ class Pipeline:
         latency["embedding_ms"] = elapsed(start)
         start = perf_counter()
         hits = await run_in_threadpool(
-            self.store.search, owner, v, k, threshold, document_id, query
+            self.store.search, owner, v, k, threshold, document_id, query, answering
         )
         latency["vector_search_ms"] = elapsed(start)
         return hits
@@ -73,7 +76,9 @@ class Pipeline:
         elif AMBIGUOUS.fullmatch(query):
             result.update(answer="Which person, place or topic do you mean?", mode="clarify")
         else:
-            hits = await self.retrieve(owner, query, k, threshold, latency, document_id)
+            hits = await self.retrieve(
+                owner, query, k, threshold, latency, document_id, answering=True
+            )
             result.update(
                 answer="I couldn't find enough evidence. Try a more specific question or add a document.",
                 mode="no_evidence",
@@ -117,6 +122,14 @@ class Pipeline:
                 result["notice"] = "Generation unavailable. Showing a matching passage."
             finally:
                 result["latency"]["llm_ms"] = elapsed(start)
+        if intent(result["query"]) and hits[0].chunk.source == "Upload":
+            result.update(
+                answer="\n\n".join(hit.chunk.text for hit in hits),
+                mode="extract",
+                is_grounded=True,
+                sources=[source(hit, hit.chunk.text) for hit in hits],
+            )
+            return
         top = hits[0]
         quote = excerpt(top.chunk, result["query"])
         result.update(

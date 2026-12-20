@@ -551,3 +551,71 @@ def test_transcripts_audio_and_page_import(client, monkeypatch):
         ]
         == "Sapphire manual"
     )
+
+
+@pytest.mark.model
+def test_personal_questions_use_relevant_upload_spans(cfg):
+    from app.core.embedding import EmbeddingEngine
+
+    resume = """Experience
+• Example Labs
+Remote
+AI/ML Intern
+Nov 2026 - May 2027
+Education
+• Bachelor of Science in Machine Learning
+Projects
+• Survey – Research Assistant
+Python, FAISS, FastAPI
+◦ Performance: Indexed documents in 30 milliseconds.
+• Beacon – Financial Crime Surveillance Platform
+Python, XGBoost, DuckDB, FastAPI, React
+◦ Goal: detect suspicious transactions.
+• Marine – Pond simulator
+Java, WebGL
+Skills
+• Languages: Python, C++, C, Java, SQL
+• Machine Learning & Data Science: Pandas, NumPy"""
+    with TestClient(create_app(cfg, EmbeddingEngine()), headers=A) as c:
+
+        def ask(query, **options):
+            return c.post(V + "query", json={"query": query, **options}).raise_for_status().json()
+
+        question = "What experience do I have in machine learning?"
+        assert ask(question)["mode"] == "no_evidence"
+        doc = c.post(V + "ingest", data={"title": "CV", "text": resume}).json()
+        role = ask(question)
+        assert "Example Labs" in role["answer"]
+        assert "AI/ML Intern" in role["answer"] and "Education" not in role["answer"], role
+        stack = ask("Which technologies are used in Beacon?")
+        assert (
+            stack["answer"]
+            == "Beacon – Financial Crime Surveillance Platform\nPython, XGBoost, DuckDB, FastAPI, React"
+        ), stack
+        projects = ask("which projects demonstrate my python skills.", input_mode="whisper")
+        assert len(projects["sources"]) == 2, projects
+        assert "Beacon" in projects["answer"] and "Survey" in projects["answer"]
+        assert "Languages" not in projects["answer"] and "Marine" not in projects["answer"]
+        for ref in projects["sources"]:
+            assert ref["passage_id"] == doc["id"] and ref["quote"] in resume
+        assert ask("Which is my favorite movie?")["mode"] == "no_evidence"
+        assert ask("Which projects use Rust?")["mode"] == "no_evidence"
+        assert ask("What is machine learning?")["sources"][0]["source"] == "Google"
+        assert ask(question, score_threshold=1)["mode"] == "no_evidence"
+
+
+def test_project_evidence_crosses_overlap_but_never_files(client, cfg):
+    cfg.chunk_size = 110
+    cfg.chunk_overlap = 36
+    text = "Intro. " * 10 + "• Quartz – Research Software\nPython, DuckDB, FastAPI, React"
+    doc = client.post(V + "ingest", data={"text": text}).json()
+    assert doc["chunks_added"] > 1
+    body = {"query": "Which technologies are used in Quartz?"}
+    result = client.post(V + "query", json=body).json()
+    assert result["answer"] == text.split("• ")[1]
+    other = client.post(V + "ingest", data={"text": "• Quartz – Research Software"}).json()
+    assert (
+        client.post(V + "query", json={**body, "document_id": other["id"]}).json()["mode"]
+        == "no_evidence"
+    )
+    assert client.post(V + "query", headers=B, json=body).json()["mode"] == "no_evidence"

@@ -51,3 +51,9 @@ Use a Linux host with Docker Compose, persistent storage and enough CPU and RAM 
 ## Limits
 
 The legacy Render settings share one server key. Personal keys can be configured instead. Recovery and tenant administration remain manual. Before opening an unrestricted public service, integrate authenticated user identity, account quotas, central rate limiting, isolated file parsing, retention policies and monitoring. The per-IP limiter is process-local. Configure trusted proxy handling in the host. Regex filters and citation checks alone cannot guarantee safe model output. Keep human review for consequential uses.
+
+## Personal questions and project evidence
+
+Ask excludes shared examples for recognized first-person questions. For English questions about personal experience, project lists or a named technology stack, it looks for supporting roles or project descriptions in the authorized uploads. It reconstructs overlapping lines within each file, selects up to 16 distinct excerpts and scores them with the same E5 model and similarity floor. A project heading and its tool list can then compete as a unit. Each returned excerpt has a source ID based on the file and starting character offset. Existing uploads work without reindexing.
+
+These patterns depend on the wording and extracted layout. They can miss unconventional headings, synonyms or broken PDF lines. No matching evidence produces an insufficient-evidence response. Explore still searches entire chunks using the hybrid ranking, including shared examples when no file is selected.

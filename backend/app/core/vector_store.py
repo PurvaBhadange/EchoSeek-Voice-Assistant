@@ -9,6 +9,7 @@ import faiss
 import numpy as np
 from app.core.chunker import Chunk, Document, split_document
 from app.core.embedding import DIM
+from app.core.evidence import PERSONAL, focused_hits, intent
 from app.core.hybrid import Hit, Keywords, hybrid_search
 from pydantic import TypeAdapter
 
@@ -125,9 +126,11 @@ class Store:
             )
         return len(chunks)
 
-    def search(self, owner, vector, k, threshold, document_id=None, query=None):
+    def search(self, owner, vector, k, threshold, document_id=None, query=None, answering=False):
         # A selected upload replaces the shared library for this request.
         indexes = [self.base] if self.base and document_id is None else []
+        if answering and PERSONAL.search(query):
+            indexes = []
         with self.db() as db:
             rows = db.execute(
                 """SELECT metadata,vector FROM chunks JOIN documents ON documents.id=chunks.doc
@@ -136,11 +139,16 @@ class Store:
             ).fetchall()
         if document_id is not None and not rows:
             raise ValueError("Document unavailable. Choose another file in Library.")
+        request = intent(query) if answering else None
+        if request and not rows:
+            return []
         if rows:
             private = Index(
                 [Chunk.model_validate_json(m) for m, _ in rows],
                 np.stack([np.frombuffer(v, dtype="<f4") for _, v in rows]),
             )
+            if request:
+                return focused_hits(private, request, self.engine, vector, k, threshold)
             indexes.append(private)
         if query:
             return hybrid_search(indexes, query, vector, k, threshold)
