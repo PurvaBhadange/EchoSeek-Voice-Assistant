@@ -25,7 +25,6 @@ data/*.csv
 data/*.db
 data/faiss_index/
 data/embeddings/
-!data/.gitkeep
 !data/sample/
 
 # IDE / System
