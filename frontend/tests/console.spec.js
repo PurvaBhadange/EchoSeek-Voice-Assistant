@@ -593,3 +593,21 @@ test("Ask frames a project answer and preserves the original wording under Sourc
   await page.getByText("Sources (1)").click();
   await expect(page.locator("#Ask blockquote")).toHaveText(entry);
 });
+
+test("the legacy API never receives private history or documents during deployment", async ({
+  page,
+}) => {
+  const calls = [];
+  await page.route("**/api/**", (route) => {
+    calls.push(new URL(route.request().url()).pathname);
+    return route.fulfill({ json: { status: "healthy" } });
+  });
+  await page.goto("/");
+  await expect(page.getByText(/Sample library only/)).toBeVisible();
+  await page.getByRole("button", { name: "What is RAG?" }).click();
+  await expect(
+    page.getByText(/Retrieval-augmented generation .* gives/).first(),
+  ).toBeVisible();
+  await expect(page.getByLabel("Choose file")).toHaveCount(0);
+  expect([...new Set(calls)]).toEqual(["/api/health"]);
+});

@@ -50,6 +50,13 @@ def selected(rows, language):
 
 
 def main():
+    # Existing Render builds call this without arguments before indexing.
+    # Use the bundled corpus instead of downloading a second dataset.
+    if len(sys.argv) == 1:
+        from app.core.vector_store import read_corpus
+
+        print(f"Validated {len(read_corpus(ROOT / 'data/sample/demo.json'))} sample passages")
+        return
     import pyarrow.parquet as pq
     from huggingface_hub import hf_hub_download
 

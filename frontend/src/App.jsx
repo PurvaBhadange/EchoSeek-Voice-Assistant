@@ -219,19 +219,32 @@ export default function App() {
               tabIndex={-1}
               aria-labelledby="library-title"
             >
-              <DatasetIngestion
-                webHosts={health.web_hosts || []}
-                onAsk={(doc) => {
-                  setOpts((o) => ({ ...o, answer_mode: "documents" }));
-                  setSelectedFile(doc);
-                  navigate("Ask");
-                }}
-                onChange={(removed) => {
-                  if (removed && removed === selectedFile?.id)
-                    setSelectedFile(null);
-                  setRevision((v) => v + 1);
-                }}
-              />
+              {health.sampleOnly ? (
+                <div className="card stack">
+                  <h2 id="library-title">Library update in progress</h2>
+                  <p>
+                    Uploads are paused until the private document service is
+                    ready.
+                  </p>
+                  <button className="secondary" onClick={connect}>
+                    Reconnect
+                  </button>
+                </div>
+              ) : (
+                <DatasetIngestion
+                  webHosts={health.web_hosts || []}
+                  onAsk={(doc) => {
+                    setOpts((o) => ({ ...o, answer_mode: "documents" }));
+                    setSelectedFile(doc);
+                    navigate("Ask");
+                  }}
+                  onChange={(removed) => {
+                    if (removed && removed === selectedFile?.id)
+                      setSelectedFile(null);
+                    setRevision((v) => v + 1);
+                  }}
+                />
+              )}
               <DiveLink to="Ask">Back to the surface</DiveLink>
             </section>
             <dialog ref={dialog} aria-labelledby="settings-title">
@@ -521,6 +534,11 @@ function Console({ health, opts, file, clearFile, active, onAnswer }) {
         </h1>
         {opts.answer_mode === "general" && (
           <p className="intro">No documents or citations</p>
+        )}
+        {health.sampleOnly && (
+          <p className="intro">
+            Sample library only · Document service updating
+          </p>
         )}
         <div className="voice-zone">
           <button

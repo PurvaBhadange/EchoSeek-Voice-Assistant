@@ -2,5 +2,11 @@
   "framework": "vite",
   "installCommand": "npm ci",
   "buildCommand": "npm run build",
-  "outputDirectory": "dist"
+  "outputDirectory": "dist",
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "https://echoseek-voice-assistant.onrender.com/api/:path*"
+    }
+  ]
 }

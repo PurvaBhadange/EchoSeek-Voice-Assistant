@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 from typing import Literal
 
@@ -42,6 +43,12 @@ class Settings(BaseSettings):
     def validate_settings(self):
         if self.chunk_overlap >= self.chunk_size / 2:
             raise ValueError("Overlap must be less than half the chunk size")
+        # Restrict the original Render service's legacy wildcard to its own UI.
+        if (
+            self.cors_origins == ["*"]
+            and os.getenv("RENDER_EXTERNAL_HOSTNAME") == "echoseek-voice-assistant.onrender.com"
+        ):
+            self.cors_origins = ["https://echo-seek-voice-assistant.vercel.app"]
         if "*" in self.cors_origins:
             raise ValueError("List allowed origins explicitly")
         keys = [value.get_secret_value() for value in self.user_keys.values()]

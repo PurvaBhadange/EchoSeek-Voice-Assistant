@@ -9,7 +9,10 @@ function workspaceToken() {
   }
   return token;
 }
+let sampleLibrary;
 export async function api(path, { method = "GET", body, signal } = {}) {
+  if (sampleLibrary && path !== "health")
+    return sampleLibrary(path, { method, body });
   const headers = {};
   if (path !== "health") {
     headers["X-Workspace-Token"] = workspaceToken();
@@ -41,6 +44,13 @@ export async function api(path, { method = "GET", body, signal } = {}) {
                 ? "The server corpus is empty."
                 : "Server unavailable (" + res.status + "). Try again."),
       );
+    }
+    if (path === "health") {
+      if (data.status === "healthy" && data.requires_key === undefined) {
+        ({ sampleLibrary } = await import("./sampleLibrary"));
+        return sampleLibrary(path, {});
+      }
+      sampleLibrary = null;
     }
     return data;
   } catch (err) {
