@@ -25,7 +25,6 @@ data/*.csv
 data/*.db
 data/faiss_index/
 data/embeddings/
-!data/.gitkeep
 !data/sample/
 
 # IDE / System
@@ -33,3 +32,11 @@ data/embeddings/
 .idea/
 .DS_Store
 Thumbs.db
+data/runtime/
+*.sqlite3*
+.ruff_cache/
+.env.*
+!.env.example
+frontend/test-results/
+frontend/playwright-report/
+.hf-cache/

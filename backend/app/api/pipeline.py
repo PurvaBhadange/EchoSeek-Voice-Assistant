@@ -1,328 +1,237 @@
-import os
-import time
-import json
-import numpy as np
-from typing import Optional, List, Dict, Any
-from fastapi import APIRouter, UploadFile, File, Form, HTTPException, Body
-from pydantic import BaseModel
+import asyncio
+from time import perf_counter
+from typing import Annotated, Literal
+from uuid import uuid4
 
-from app.core.chunker import Chunk, SentenceRecursiveChunker, MetadataAwarePassageChunker
+from app.core.chunker import Document
 from app.core.doc_parser import extract_text_from_file_bytes
-from app.core.embedding import EmbeddingEngine
-from app.core.vector_store import FAISSVectorStore
-from app.core.harness import RAGModelHarness, HarnessOutput
-from app.core.guardrails import GuardrailsEngine
-from app.services.stt_service import SarvamSTTService
-from app.services.llm_service import GeminiLLMService
+from app.core.embedding import DIM, MODEL
+from app.core.guardrails import source
+from app.core.harness import elapsed
+from app.core.imports import webpage
+from app.core.vector_store import DuplicateDocument
+from app.services.providers import ProviderError
+from app.services.stt_service import LANGUAGES, transcribe, validate_audio
+from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl, ValidationError
 
-router = APIRouter(prefix="/api/v1", tags=["RAG Pipeline"])
+router = APIRouter(prefix="/api/v1")
 
-# In-memory query session history store
-QUERY_HISTORY: List[Dict[str, Any]] = []
 
-class TextQueryRequest(BaseModel):
-    query: str
-    top_k: Optional[int] = 5
-    score_threshold: Optional[float] = 0.10
+class Query(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    query: str = Field(min_length=2, max_length=1000)
+    top_k: int | None = Field(None, ge=1, le=10)
+    score_threshold: float | None = Field(None, ge=0, le=1)
+    answer_mode: Literal["documents", "general"] = "documents"
+    use_gemini: bool = False
+    document_id: str | None = Field(None, pattern=r"^[0-9a-f]{32}$")
+    input_mode: Literal["text", "browser", "whisper"] = "text"
 
-class VectorSearchRequest(BaseModel):
-    query: str
-    top_k: Optional[int] = 5
-    score_threshold: Optional[float] = 0.10
-
-class IngestTextRequest(BaseModel):
-    title: str
-    text: str
-    source_url: Optional[str] = ""
-
-class PipelineServicesContainer:
-    def __init__(self):
-        self.embedding_engine = None
-        self.vector_store = None
-        self.stt_service = None
-        self.llm_service = None
-        self.harness = None
-        self.guardrails = None
-
-    def initialize(self):
-        print("[*] Initializing Pipeline Services Container...")
-        self.embedding_engine = EmbeddingEngine("BAAI/bge-small-en-v1.5")
-        self.vector_store = FAISSVectorStore(dimension=384)
-        
-        # Resolve path to root data directory
-        data_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../data"))
-        embeddings_file = os.path.join(data_dir, "embeddings/embeddings.npy")
-        chunks_file = os.path.join(data_dir, "embeddings/chunks.json")
-
-        if os.path.exists(embeddings_file) and os.path.exists(chunks_file):
-            embeddings_matrix = np.load(embeddings_file)
-            with open(chunks_file, "r", encoding="utf-8") as f:
-                chunks = [Chunk(**c) for c in json.load(f)]
-            self.vector_store.build_index(embeddings_matrix, chunks)
-            print(f"[+] Loaded FAISS index ({len(chunks)} vectors) from {data_dir}")
-
-        self.stt_service = SarvamSTTService()
-        self.llm_service = GeminiLLMService()
-        self.guardrails = GuardrailsEngine(min_similarity_threshold=0.10)
-        self.harness = RAGModelHarness(
-            embedding_engine=self.embedding_engine,
-            vector_store=self.vector_store,
-            stt_service=self.stt_service,
-            llm_service=self.llm_service
+    def options(self, settings, explore=False):
+        threshold = (
+            settings.score_threshold if self.score_threshold is None else self.score_threshold
         )
+        if not explore:
+            threshold = max(threshold, settings.score_threshold)
+        return self.top_k or settings.top_k, threshold
 
-pipeline_services = PipelineServicesContainer()
 
-def record_history(entry: Dict[str, Any]):
-    QUERY_HISTORY.insert(0, entry)
-    # Keep last 50 queries
-    if len(QUERY_HISTORY) > 50:
-        QUERY_HISTORY.pop()
+async def answer(request, body, stt_ms=None):
+    pipeline = request.app.state.pipeline
+    if body.answer_mode == "general":
+        if body.document_id or body.use_gemini:
+            raise HTTPException(422, "General AI cannot use a selected file or Gemini")
+        if not pipeline.settings.ollama_url:
+            raise HTTPException(503, "General AI is unavailable. Choose Documents.")
+    try:
+        return await pipeline.run(
+            request.state.owner,
+            body.query,
+            *body.options(pipeline.settings),
+            request.state.start,
+            "sarvam" if stt_ms is not None else body.input_mode,
+            stt_ms,
+            body.use_gemini,
+            document_id=body.document_id,
+            answer_mode=body.answer_mode,
+        )
+    except ProviderError:
+        raise HTTPException(503, "General AI unavailable. Retry or choose Documents.") from None
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
 
 @router.post("/query")
-async def process_text_query(req: TextQueryRequest):
-    if not req.query or not req.query.strip():
-        raise HTTPException(status_code=400, detail="Query cannot be empty")
+async def query(request: Request, body: Query):
+    return await answer(request, body)
 
-    harness_output = pipeline_services.harness.run(
-        query=req.query,
-        top_k=req.top_k or 5,
-        score_threshold=req.score_threshold if req.score_threshold is not None else 0.10
-    )
 
-    q_vec = pipeline_services.embedding_engine.embed_query(req.query)
-    results, search_ms = pipeline_services.vector_store.search(
-        q_vec, top_k=req.top_k or 5, score_threshold=req.score_threshold if req.score_threshold is not None else 0.10
-    )
+@router.post("/transcribe")
+def transcribe_for_review(
+    request: Request, file: Annotated[UploadFile, File()], language: str = Form("en-IN")
+):
+    """Transcribe on this server without starting a search or saving history."""
+    recognizer = request.app.state.whisper
+    if recognizer is None:
+        raise HTTPException(503, "EchoSeek dictation is unavailable. Choose another input method.")
+    if language not in LANGUAGES:
+        raise HTTPException(422, "Choose a supported language")
+    try:
+        pcm = validate_audio(file.file.read())
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    start = perf_counter()
+    try:
+        text = recognizer.transcribe(pcm, language)
+    except BlockingIOError as exc:
+        raise HTTPException(503, "EchoSeek dictation is busy. Please try again.") from exc
+    except (RuntimeError, ValueError) as exc:
+        raise HTTPException(503, "Could not transcribe this recording. Please try again.") from exc
+    if not 2 <= len(text) <= 1000:
+        raise HTTPException(422, "No clear speech detected. Please record a short question.")
+    return {"transcript": text, "stt_ms": elapsed(start)}
 
-    guardrail_result = pipeline_services.guardrails.process_guardrails(
-        query=req.query,
-        llm_answer=harness_output.answer,
-        retrieved_chunks=results
-    )
-
-    res_payload = {
-        "id": f"query_{int(time.time()*1000)}",
-        "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
-        "query": req.query,
-        "type": "text",
-        "answer": guardrail_result.final_answer,
-        "is_grounded": guardrail_result.is_grounded,
-        "guardrail_action": guardrail_result.action_taken,
-        "confidence": guardrail_result.confidence,
-        "sources": [s.model_dump() if hasattr(s, "model_dump") else s for s in harness_output.sources],
-        "latency": harness_output.latency.model_dump()
-    }
-
-    record_history(res_payload)
-    return res_payload
 
 @router.post("/voice-query")
-async def process_voice_query(
-    file: UploadFile = File(...),
-    prompt: Optional[str] = Form(None),
-    top_k: int = Form(2),
-    score_threshold: float = Form(0.30)
+async def voice(
+    request: Request,
+    file: Annotated[UploadFile, File()],
+    language: str = Form("en-IN"),
+    top_k: int | None = Form(None, ge=1, le=10),
+    score_threshold: float | None = Form(None, ge=0, le=1),
+    answer_mode: Literal["documents", "general"] = Form("documents"),
+    use_gemini: bool = Form(False),
+    document_id: str | None = Form(None, pattern=r"^[0-9a-f]{32}$"),
 ):
-    audio_bytes = await file.read()
-    if not audio_bytes:
-        raise HTTPException(status_code=400, detail="Empty audio file uploaded")
-
-    stt_res = pipeline_services.stt_service.transcribe_audio(audio_bytes, fallback_transcript=prompt)
-    transcript = stt_res.transcript.strip()
-
-    if not transcript:
-        transcript = prompt or "Please provide a valid question query."
-
-    harness_output = pipeline_services.harness.run(
-        query=transcript,
-        top_k=top_k,
-        score_threshold=score_threshold
+    pipeline = request.app.state.pipeline
+    if language not in LANGUAGES:
+        raise HTTPException(422, "Choose a supported language")
+    audio = await file.read()
+    try:
+        validate_audio(audio)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    if not pipeline.settings.sarvam_api_key:
+        raise HTTPException(
+            503, "Sarvam is unavailable. Use browser dictation or type your question."
+        )
+    start = perf_counter()
+    try:
+        async with asyncio.timeout(25):
+            text = await transcribe(pipeline.client, pipeline.settings, audio, language)
+    except (ProviderError, TimeoutError) as exc:
+        raise HTTPException(502, "Transcription failed. Try again or type your question.") from exc
+    if not 2 <= len(text) <= 1000:
+        raise HTTPException(422, "No usable transcript. Please record a clear, short question.")
+    return await answer(
+        request,
+        Query(
+            query=text,
+            answer_mode=answer_mode,
+            top_k=top_k,
+            score_threshold=score_threshold,
+            use_gemini=use_gemini,
+            document_id=document_id,
+        ),
+        elapsed(start),
     )
-    harness_output.latency.stt_ms = stt_res.latency_ms
 
-    q_vec = pipeline_services.embedding_engine.embed_query(transcript)
-    results, search_ms = pipeline_services.vector_store.search(
-        q_vec, top_k=top_k, score_threshold=score_threshold
-    )
-
-    guardrail_result = pipeline_services.guardrails.process_guardrails(
-        query=transcript,
-        llm_answer=harness_output.answer,
-        retrieved_chunks=results
-    )
-
-    res_payload = {
-        "id": f"voice_{int(time.time()*1000)}",
-        "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
-        "query": transcript,
-        "transcript": transcript,
-        "type": "voice",
-        "answer": guardrail_result.final_answer,
-        "is_grounded": guardrail_result.is_grounded,
-        "guardrail_action": guardrail_result.action_taken,
-        "confidence": guardrail_result.confidence,
-        "sources": [s.model_dump() if hasattr(s, "model_dump") else s for s in harness_output.sources],
-        "latency": harness_output.latency.model_dump()
-    }
-
-    record_history(res_payload)
-    return res_payload
 
 @router.post("/search")
-async def explore_vector_search(req: VectorSearchRequest):
-    """
-    Dedicated endpoint for Vector Explorer view to inspect raw FAISS hits & similarity scores.
-    """
-    if not req.query or not req.query.strip():
-        raise HTTPException(status_code=400, detail="Search query cannot be empty")
-
-    q_vec = pipeline_services.embedding_engine.embed_query(req.query)
-    results, search_ms = pipeline_services.vector_store.search(
-        q_vec,
-        top_k=req.top_k or 5,
-        score_threshold=req.score_threshold or 0.10
-    )
-
-    hits = []
-    for r in results:
-        hits.append({
-            "rank": r.rank,
-            "score": round(r.score, 4),
-            "passage_id": r.chunk.passage_id,
-            "text": r.chunk.text,
-            "url": r.chunk.url or "",
-            "char_length": r.chunk.char_length,
-            "word_count": r.chunk.word_count
-        })
-
+async def search(request: Request, body: Query):
+    pipeline = request.app.state.pipeline
+    if body.answer_mode != "documents":
+        raise HTTPException(422, "Search only supports documents")
+    latency = {}
+    try:
+        hits = await pipeline.retrieve(
+            request.state.owner,
+            body.query,
+            *body.options(pipeline.settings, True),
+            latency,
+            document_id=body.document_id,
+        )
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
     return {
-        "query": req.query,
+        "query": body.query,
+        "hits": [source(h, h.chunk.text) for h in hits],
         "total_hits": len(hits),
-        "search_latency_ms": round(search_ms, 3),
-        "hits": hits
+        "latency": latency,
     }
+
 
 @router.get("/history")
-async def get_query_history():
-    """
-    Returns query history logs for History view.
-    """
-    return {
-        "total_queries": len(QUERY_HISTORY),
-        "history": QUERY_HISTORY
-    }
+def history(request: Request):
+    items = request.app.state.pipeline.store.history(request.state.owner)
+    return {"history": items, "total_queries": len(items)}
+
 
 @router.delete("/history")
-async def clear_query_history():
-    QUERY_HISTORY.clear()
-    return {"status": "success", "message": "Query history cleared"}
+def clear_history(request: Request):
+    request.app.state.pipeline.store.clear(request.state.owner)
+    return {"status": "cleared"}
+
 
 @router.get("/datasets")
-async def get_datasets_info():
-    """
-    Returns dataset stats & passage vector count.
-    """
-    chunks = pipeline_services.vector_store.chunks
-    passage_count = len(chunks)
-    data_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../data"))
-    
-    unique_sources = set(c.url for c in chunks if c.url)
-    
-    samples = []
-    for c in chunks[:10]:
-        samples.append({
-            "passage_id": c.passage_id,
-            "text_snippet": c.text[:120] + "..." if len(c.text) > 120 else c.text,
-            "url": c.url,
-            "word_count": c.word_count
-        })
-
+def datasets(request: Request):
+    store = request.app.state.pipeline.store
+    docs = store.documents(request.state.owner)
+    base = len(store.base.chunks) if store.base else 0
     return {
-        "dataset_name": "AI4Bharat MSMARCO-XI Grounded Dataset",
-        "vector_store_type": "FAISS IndexFlatIP (Cosine Similarity)",
-        "dimension": 384,
-        "embedding_model": "intfloat/multilingual-e5-small",
-        "total_passages": passage_count,
-        "total_sources": len(unique_sources),
-        "index_path": data_dir,
-        "sample_passages": samples
+        "documents": docs,
+        "base_chunks": base,
+        "total_chunks": base + sum(d["chunks"] for d in docs),
+        "dimension": DIM,
+        "embedding_model": MODEL,
+        "corpus": sorted({d.source for d in store.docs}),
+        "examples": [d.query for d in store.docs if d.query][:6],
     }
 
-@router.post("/ingest")
-async def ingest_document(
-    file: Optional[UploadFile] = File(None),
-    title: Optional[str] = Form(None),
-    text: Optional[str] = Form(None),
-    source_url: Optional[str] = Form("")
+
+@router.post("/ingest", status_code=201)
+def ingest(
+    request: Request,
+    file: Annotated[UploadFile | None, File()] = None,
+    title: str = Form("", max_length=180),
+    text: str = Form("", max_length=100_000),
+    fetch_page: bool = Form(False),
+    language: str = Form("en-IN"),
+    source_url: Annotated[HttpUrl | None, Form()] = None,
 ):
-    """
-    Ingests text or uploaded document (PDF, Word, CSV, Excel, JSON, HTML, Markdown, TXT),
-    chunks, embeds via e5-small, adds to active FAISS index, and persists update to disk.
-    """
-    content_text = ""
-    doc_title = title or "User Uploaded Document"
+    if file and file.size and file.size > 4 * 1024**2:
+        raise HTTPException(413, "Choose a file up to 4 MiB")
+    if sum([bool(file), bool(text.strip()), fetch_page]) != 1:
+        raise HTTPException(422, "Provide one file or pasted text")
+    try:
+        content = text
+        if fetch_page:
+            content = webpage(source_url, request.app.state.pipeline.settings.web_hosts)
+        elif file and (file.filename or "").lower().endswith(".wav"):
+            content = transcribe_for_review(request, file, language)["transcript"]
+        elif file:
+            content = extract_text_from_file_bytes(file.filename, file.file.read())
+        doc = Document(
+            id=uuid4().hex,
+            title=title.strip()
+            or (file.filename if file else source_url.host if fetch_page else "Pasted text"),
+            text=content,
+            source="Upload",
+            url=source_url,
+        )
+        count = request.app.state.pipeline.store.ingest(request.state.owner, doc)
+    except DuplicateDocument as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except ValidationError as exc:
+        raise HTTPException(422, "Check document title, URL and text length") from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return {"id": doc.id, "title": doc.title, "chunks_added": count}
 
-    if file:
-        doc_title = title or file.filename
-        raw_bytes = await file.read()
-        try:
-            content_text = extract_text_from_file_bytes(file.filename, raw_bytes)
-        except Exception as err:
-            raise HTTPException(status_code=400, detail=f"Error parsing uploaded file '{file.filename}': {err}")
-    elif text:
-        content_text = text
-    else:
-        raise HTTPException(status_code=400, detail="Provide either a file or text content to ingest.")
 
-    if not content_text or not content_text.strip():
-        raise HTTPException(status_code=400, detail=f"Could not extract readable text content from '{doc_title}'.")
-
-    # Create chunks using SentenceRecursiveChunker
-    chunker = SentenceRecursiveChunker(target_chunk_size=300, overlap=50)
-    doc_obj = {
-        "passage": content_text,
-        "passage_id": f"usr_{int(time.time())}",
-        "url": source_url or "",
-        "language": "en"
-    }
-    new_chunks = chunker.chunk_document(doc_obj)
-
-    if not new_chunks:
-        raise HTTPException(status_code=400, detail="Could not create chunks from provided content.")
-
-    # Generate embeddings for new chunks
-    passages_text = [c.text for c in new_chunks]
-    new_embeddings = pipeline_services.embedding_engine.embed_passages(passages_text)
-
-    # Add to active vector store
-    all_chunks = list(pipeline_services.vector_store.chunks) + new_chunks
-
-    if pipeline_services.vector_store.index is None:
-        pipeline_services.vector_store.build_index(new_embeddings, new_chunks)
-    else:
-        # Combine existing matrix with new embeddings
-        data_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../data"))
-        embeddings_file = os.path.join(data_dir, "embeddings/embeddings.npy")
-        if os.path.exists(embeddings_file):
-            old_matrix = np.load(embeddings_file)
-            combined_matrix = np.vstack([old_matrix, new_embeddings])
-        else:
-            combined_matrix = new_embeddings
-
-        pipeline_services.vector_store.build_index(combined_matrix, all_chunks)
-
-        # Save to disk
-        embeddings_dir = os.path.join(data_dir, "embeddings")
-        os.makedirs(embeddings_dir, exist_ok=True)
-        np.save(os.path.join(embeddings_dir, "embeddings.npy"), combined_matrix)
-        chunks_json_path = os.path.join(embeddings_dir, "chunks.json")
-        with open(chunks_json_path, "w", encoding="utf-8") as f:
-            json.dump([c.model_dump() for c in all_chunks], f, indent=2, ensure_ascii=False)
-
-    return {
-        "status": "success",
-        "message": f"Successfully ingested '{doc_title}'",
-        "chunks_added": len(new_chunks),
-        "total_index_passages": len(all_chunks)
-    }
+@router.delete("/datasets/{doc_id}")
+def delete(request: Request, doc_id: str):
+    if not request.app.state.pipeline.store.delete(request.state.owner, doc_id):
+        raise HTTPException(404, "Document not found")
+    return {"status": "deleted"}

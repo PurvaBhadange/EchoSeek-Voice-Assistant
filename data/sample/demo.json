@@ -1,0 +1,830 @@
+[
+  {
+    "id": "p101",
+    "title": "Retrieval-augmented generation",
+    "text": "Retrieval-augmented generation (RAG) gives a language model relevant information from an external knowledge base before it writes an answer. For example, a support assistant can retrieve the current return policy and use it to answer a customer’s question.",
+    "language": "en",
+    "source": "AWS",
+    "url": "https://aws.amazon.com/what-is/retrieval-augmented-generation/",
+    "query": "What is RAG?"
+  },
+  {
+    "id": "p101-hi",
+    "title": "रिट्रीवल ऑगमेंटेड जनरेशन",
+    "text": "रिट्रीवल ऑगमेंटेड जनरेशन (RAG) में भाषा मॉडल को जवाब लिखने से पहले किसी बाहरी ज्ञान भंडार से संबंधित जानकारी दी जाती है। उदाहरण के लिए, ग्राहक का सवाल आने पर सहायक सामान लौटाने की मौजूदा नीति खोजकर उसके आधार पर जवाब दे सकता है।",
+    "language": "hi",
+    "source": "AWS",
+    "url": "https://aws.amazon.com/what-is/retrieval-augmented-generation/",
+    "query": "RAG क्या है?"
+  },
+  {
+    "id": "p102",
+    "title": "Vector embeddings and semantic search",
+    "text": "Vector embeddings represent the meaning of text as lists of numbers. Semantic search compares the embedding of a question with the embeddings of documents. A question about buying a car can match a passage about purchasing a vehicle even when the words differ.",
+    "language": "en",
+    "source": "Sentence Transformers",
+    "url": "https://www.sbert.net/examples/sentence_transformer/applications/semantic-search/README.html",
+    "query": "How do vector embeddings work?"
+  },
+  {
+    "id": "p102-hi",
+    "title": "वेक्टर एम्बेडिंग और अर्थ के आधार पर खोज",
+    "text": "वेक्टर एम्बेडिंग में पाठ के अर्थ को संख्याओं की सूची के रूप में दर्शाया जाता है। अर्थ के आधार पर खोज में सवाल और दस्तावेज़ों के वेक्टर की तुलना होती है। इस तरह “कार खरीदना” खोजने पर “गाड़ी लेना” वाला अंश भी मिल सकता है।",
+    "language": "hi",
+    "source": "Sentence Transformers",
+    "url": "https://www.sbert.net/examples/sentence_transformer/applications/semantic-search/README.html",
+    "query": "वेक्टर एम्बेडिंग कैसे काम करती है?"
+  },
+  {
+    "id": "p103",
+    "title": "Voice activity detection",
+    "text": "Voice activity detection (VAD) finds the parts of an audio recording that contain speech. A transcription system can skip long silences by using the start and end times of those speech segments. VAD alone does not tell you which words were spoken.",
+    "language": "en",
+    "source": "Silero",
+    "url": "https://github.com/snakers4/silero-vad",
+    "query": "What does voice activity detection do?"
+  },
+  {
+    "id": "p103-hi",
+    "title": "आवाज़ में बोलने के हिस्सों की पहचान",
+    "text": "वॉइस एक्टिविटी डिटेक्शन (VAD) से पता चलता है कि रिकॉर्डिंग में कब कोई बोल रहा है। बोलने की शुरुआत और अंत का समय मिलने पर ऑडियो को पाठ में बदलते समय लंबे विराम छोड़े जा सकते हैं। केवल VAD से बोले गए शब्दों का पता नहीं चलता।",
+    "language": "hi",
+    "source": "Silero",
+    "url": "https://github.com/snakers4/silero-vad",
+    "query": "वॉइस एक्टिविटी डिटेक्शन का क्या काम है?"
+  },
+  {
+    "id": "p104",
+    "title": "FAISS vector search",
+    "text": "FAISS is an open-source library for similarity search and clustering of dense vectors. It can find the stored vectors closest to a query vector. Some search algorithms also support GPUs. Search speed depends on the index, hardware and data size.",
+    "language": "en",
+    "source": "Faiss",
+    "url": "https://faiss.ai/",
+    "query": "What is FAISS used for?"
+  },
+  {
+    "id": "p104-hi",
+    "title": "फ़ैस वेक्टर खोज",
+    "text": "FAISS एक ओपन सोर्स लाइब्रेरी है जो सघन वेक्टरों में समानता खोजती है और उनके समूह बनाती है। इससे सवाल के वेक्टर के सबसे करीब मौजूद वेक्टर खोजे जा सकते हैं। कुछ एल्गोरिदम GPU पर भी चलते हैं। खोज की गति इंडेक्स, हार्डवेयर और डेटा के आकार पर निर्भर करती है।",
+    "language": "hi",
+    "source": "Faiss",
+    "url": "https://faiss.ai/",
+    "query": "FAISS का उपयोग किस लिए होता है?"
+  },
+  {
+    "id": "p105",
+    "title": "Geography of Goa",
+    "text": "Goa is on the southwestern coast of India in the Konkan region. The Arabian Sea lies to its west. The state of Maharashtra borders Goa to the north. Karnataka borders Goa to the east and south.",
+    "language": "en",
+    "source": "South Goa District",
+    "url": "https://southgoa.nic.in/about-district/",
+    "query": "Where is Goa located in India?"
+  },
+  {
+    "id": "p105-hi",
+    "title": "गोवा की भौगोलिक स्थिति",
+    "text": "गोवा भारत के दक्षिण-पश्चिमी तट पर कोंकण क्षेत्र में स्थित है। इसके पश्चिम में अरब सागर है। गोवा के उत्तर में महाराष्ट्र और पूर्व तथा दक्षिण में कर्नाटक है।",
+    "language": "hi",
+    "source": "South Goa District",
+    "url": "https://southgoa.nic.in/about-district/",
+    "query": "गोवा भारत के किस तट पर स्थित है?"
+  },
+  {
+    "id": "p106",
+    "title": "Sarvam AI and Indian languages",
+    "text": "Sarvam AI builds language and speech technology for India. Its tools include speech recognition, text-to-speech, translation and document processing for Indian languages.",
+    "language": "en",
+    "source": "Sarvam AI",
+    "url": "https://www.sarvam.ai/",
+    "query": "What is Sarvam AI known for?"
+  },
+  {
+    "id": "p106-hi",
+    "title": "सर्वम एआई और भारतीय भाषाएँ",
+    "text": "सर्वम एआई (Sarvam AI) भारतीय भाषाओं के लिए भाषा और आवाज़ से जुड़ी तकनीक बनाती है। इसके उपकरण बोली को टेक्स्ट में बदलने, लिखे पाठ को पढ़कर सुनाने, अनुवाद करने और दस्तावेज़ों से जानकारी निकालने में मदद करते हैं।",
+    "language": "hi",
+    "source": "Sarvam AI",
+    "url": "https://www.sarvam.ai/",
+    "query": "Sarvam AI किस लिए प्रसिद्ध है?"
+  },
+  {
+    "id": "p107",
+    "title": "Latency percentiles",
+    "text": "P50 latency is the median response time. A P70 of 200 milliseconds means roughly 70% of measured requests took 200 milliseconds or less. P95 describes the 95th percentile. The maximum, sometimes called P100, is the slowest request in the sample.",
+    "language": "en",
+    "source": "AWS CloudWatch",
+    "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/Statistics-definitions.html",
+    "query": "What do P50, P70 and P95 latency mean?"
+  },
+  {
+    "id": "p107-hi",
+    "title": "प्रतिक्रिया समय के पर्सेंटाइल",
+    "text": "P50 प्रतिक्रिया समय की माध्यिका है। यदि P70 का मान 200 मिलीसेकंड है तो मापे गए लगभग 70 प्रतिशत अनुरोधों में 200 मिलीसेकंड या उससे कम समय लगा। P95 का मतलब 95वाँ पर्सेंटाइल है। नमूने में सबसे धीमे अनुरोध का समय अधिकतम मान या P100 है।",
+    "language": "hi",
+    "source": "AWS CloudWatch",
+    "url": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/Statistics-definitions.html",
+    "query": "लेटेंसी में P50 और P95 क्या बताते हैं?"
+  },
+  {
+    "id": "p108",
+    "title": "Checking RAG answers",
+    "text": "A RAG system can still generate incorrect claims even after retrieving relevant documents. A useful check is to open each citation and verify that the quoted text supports the specific claim. A passage can mention the right topic without answering the question.",
+    "language": "en",
+    "source": "Microsoft Learn",
+    "url": "https://learn.microsoft.com/en-us/azure/ai-foundry/concepts/retrieval-augmented-generation",
+    "query": "Can a RAG system still hallucinate?"
+  },
+  {
+    "id": "p108-hi",
+    "title": "आरएजी के जवाब की जाँच",
+    "text": "सही दस्तावेज़ मिलने पर भी RAG प्रणाली गलत दावे कर सकती है। हर संदर्भ खोलकर जाँचें कि उद्धृत अंश में उस दावे का आधार है या नहीं। किसी अंश में विषय का ज़िक्र होना ही सवाल का जवाब मिलने के लिए काफ़ी नहीं है।",
+    "language": "hi",
+    "source": "Microsoft Learn",
+    "url": "https://learn.microsoft.com/en-us/azure/ai-foundry/concepts/retrieval-augmented-generation",
+    "query": "क्या RAG भी गलत जानकारी दे सकता है?"
+  },
+  {
+    "id": "p109",
+    "title": "Multilingual E5 Small dimensions",
+    "text": "The multilingual-e5-small embedding model has 12 layers and produces a 384-dimensional vector for each input. For document retrieval it expects the prefix “query: ” on questions and “passage: ” on documents, including non-English text.",
+    "language": "en",
+    "source": "intfloat",
+    "url": "https://huggingface.co/intfloat/multilingual-e5-small",
+    "query": "How many dimensions does multilingual E5 Small use?"
+  },
+  {
+    "id": "p109-hi",
+    "title": "मल्टीलिंगुअल ई5 स्मॉल का आकार",
+    "text": "मल्टीलिंगुअल ई5 स्मॉल (multilingual-e5-small) मॉडल में 12 परतें हैं और यह हर इनपुट का 384 आयामों वाला वेक्टर बनाता है। दस्तावेज़ खोजते समय सवाल के पहले “query: ” और अंश के पहले “passage: ” लगाया जाता है। हिंदी पाठ पर भी यही नियम लागू है।",
+    "language": "hi",
+    "source": "intfloat",
+    "url": "https://huggingface.co/intfloat/multilingual-e5-small",
+    "query": "मल्टीलिंगुअल ई5 स्मॉल में कितने आयाम हैं?"
+  },
+  {
+    "id": "p110",
+    "title": "Gemini 1.5 Flash in the 2024 report",
+    "text": "In its 2024 Gemini 1.5 report, Google DeepMind described Gemini 1.5 Flash as a lightweight multimodal model designed for efficiency. The Gemini 1.5 family could work with long inputs across text, audio and video.",
+    "language": "en",
+    "source": "Google DeepMind",
+    "url": "https://arxiv.org/abs/2403.05530",
+    "query": "What was Gemini 1.5 Flash designed for?"
+  },
+  {
+    "id": "p110-hi",
+    "title": "जेमिनी 1.5 फ्लैश की 2024 की रिपोर्ट",
+    "text": "गूगल डीपमाइंड ने 2024 की रिपोर्ट में Gemini 1.5 Flash को कम संसाधनों में काम करने वाले हल्के मल्टीमॉडल मॉडल के रूप में पेश किया। जेमिनी 1.5 परिवार लंबे पाठ, ऑडियो और वीडियो पर काम कर सकता था।",
+    "language": "hi",
+    "source": "Google DeepMind",
+    "url": "https://arxiv.org/abs/2403.05530",
+    "query": "जेमिनी 1.5 फ्लैश किस उद्देश्य से बनाया गया था?"
+  },
+  {
+    "id": "p111",
+    "title": "Sarvam AI founders and leadership",
+    "text": "Sarvam AI was founded in August 2023 by Dr. Vivek Raghavan and Dr. Pratyush Kumar. Sarvam’s company profile lists both as co-founders. It does not identify a chief executive officer (CEO).",
+    "language": "en",
+    "source": "Sarvam AI",
+    "url": "https://www.sarvam.ai/about-us",
+    "query": "Who founded Sarvam AI and when?"
+  },
+  {
+    "id": "p111-hi",
+    "title": "सर्वम एआई के संस्थापक और नेतृत्व",
+    "text": "डॉ. विवेक राघवन और डॉ. प्रत्यूष कुमार ने अगस्त 2023 में सर्वम एआई (Sarvam AI) की स्थापना की। कंपनी के परिचय पृष्ठ पर दोनों सह-संस्थापक बताए गए हैं। इस पृष्ठ पर मुख्य कार्यकारी अधिकारी (CEO) का नाम नहीं दिया गया है।",
+    "language": "hi",
+    "source": "Sarvam AI",
+    "url": "https://www.sarvam.ai/about-us",
+    "query": "सर्वम एआई की स्थापना किसने और कब की?"
+  },
+  {
+    "id": "p112",
+    "title": "Sarvam AI Series A funding",
+    "text": "On 7 December 2023, Sarvam AI announced a $41 million Series A funding round led by Lightspeed, with participation from Peak XV Partners and Khosla Ventures.",
+    "language": "en",
+    "source": "Sarvam AI",
+    "url": "https://www.sarvam.ai/blogs/announcing-series-a",
+    "query": "How much did Sarvam AI raise in its Series A round?"
+  },
+  {
+    "id": "p112-hi",
+    "title": "सर्वम एआई का सीरीज़ ए निवेश",
+    "text": "7 दिसंबर 2023 को सर्वम एआई ने सीरीज़ ए में 4 करोड़ 10 लाख अमेरिकी डॉलर के निवेश की घोषणा की। लाइटस्पीड ने इस दौर का नेतृत्व किया। पीक एक्सवी पार्टनर्स और खोसला वेंचर्स भी इसमें शामिल थे।",
+    "language": "hi",
+    "source": "Sarvam AI",
+    "url": "https://www.sarvam.ai/blogs/announcing-series-a",
+    "query": "सर्वम एआई ने सीरीज़ ए में कितना निवेश जुटाया?"
+  },
+  {
+    "id": "p113",
+    "title": "Saaras transcription and translation",
+    "text": "In Sarvam’s Saaras speech-to-text API, transcribe writes speech in the original language. Translate converts supported Indian-language speech into English text. Verbatim preserves spoken numbers and filler words.",
+    "language": "en",
+    "source": "Sarvam API documentation",
+    "url": "https://docs.sarvam.ai/api-reference/speech-to-text/transcribe",
+    "query": "How do Sarvam transcription and translation differ?"
+  },
+  {
+    "id": "p113-hi",
+    "title": "सारस में लिप्यंतरण और अनुवाद",
+    "text": "सर्वम के Saaras एपीआई में transcribe से बोली हुई बात मूल भाषा में लिखी जाती है। translate से समर्थित भारतीय भाषा की बोली का अंग्रेज़ी में अनुवाद मिलता है। verbatim में बोले गए अंक और बीच में कहे गए अतिरिक्त शब्द भी बने रहते हैं।",
+    "language": "hi",
+    "source": "Sarvam API documentation",
+    "url": "https://docs.sarvam.ai/api-reference/speech-to-text/transcribe",
+    "query": "सर्वम के सारस में transcribe और translate में क्या अंतर है?"
+  },
+  {
+    "id": "p114",
+    "title": "Saaras and mixed Hindi-English speech",
+    "text": "Sarvam’s Saaras codemix transcription mode keeps English words in Latin letters and writes Hindi words in Devanagari when a speaker mixes the two languages. The translit mode writes the entire transcript in Latin letters.",
+    "language": "en",
+    "source": "Sarvam API documentation",
+    "url": "https://docs.sarvam.ai/api-reference/speech-to-text/transcribe",
+    "query": "Which Sarvam transcription mode keeps English words in English?"
+  },
+  {
+    "id": "p114-hi",
+    "title": "सारस में हिंग्लिश लिखना",
+    "text": "Saaras का codemix मोड हिंग्लिश में बोले गए अंग्रेज़ी शब्द रोमन लिपि में और हिंदी शब्द देवनागरी में लिखता है। translit मोड में पूरा पाठ रोमन लिपि में मिलता है।",
+    "language": "hi",
+    "source": "Sarvam API documentation",
+    "url": "https://docs.sarvam.ai/api-reference/speech-to-text/transcribe",
+    "query": "हिंदी और अंग्रेज़ी साथ बोलने पर सारस का कौन सा मोड चुनें?"
+  },
+  {
+    "id": "p115",
+    "title": "Bulbul text-to-speech",
+    "text": "Bulbul is a family of Sarvam text-to-speech models. An application sends text and a language code to the API and receives spoken audio. The available speaker voices depend on the chosen model.",
+    "language": "en",
+    "source": "Sarvam API documentation",
+    "url": "https://docs.sarvam.ai/api-reference/text-to-speech/convert",
+    "query": "What is Sarvam Bulbul used for?"
+  },
+  {
+    "id": "p115-hi",
+    "title": "बुलबुल से पाठ को आवाज़ में बदलना",
+    "text": "बुलबुल सर्वम के टेक्स्ट-टू-स्पीच मॉडलों का परिवार है। ऐप लिखे हुए पाठ और भाषा के कोड को एपीआई में भेजता है और बदले में आवाज़ की रिकॉर्डिंग मिलती है। उपलब्ध आवाज़ें चुने गए मॉडल पर निर्भर करती हैं।",
+    "language": "hi",
+    "source": "Sarvam API documentation",
+    "url": "https://docs.sarvam.ai/api-reference/text-to-speech/convert",
+    "query": "सर्वम बुलबुल क्या करता है?"
+  },
+  {
+    "id": "p116",
+    "title": "Whisper speech recognition",
+    "text": "OpenAI Whisper is an automatic speech recognition (ASR) system. It can transcribe speech in multiple languages and translate speech into English. The original system was trained on 680,000 hours of multilingual, multitask audio data.",
+    "language": "en",
+    "source": "OpenAI",
+    "url": "https://openai.com/index/whisper/",
+    "query": "What is OpenAI Whisper?"
+  },
+  {
+    "id": "p116-hi",
+    "title": "व्हिस्पर से आवाज़ की पहचान",
+    "text": "OpenAI का व्हिस्पर (Whisper) अपने आप बोली पहचानने वाला सिस्टम है। यह कई भाषाओं में बोले गए शब्दों को लिख सकता है और बोली का अंग्रेज़ी में अनुवाद कर सकता है। मूल सिस्टम के प्रशिक्षण में कई भाषाओं के 6 लाख 80 हज़ार घंटे के ऑडियो का उपयोग हुआ।",
+    "language": "hi",
+    "source": "OpenAI",
+    "url": "https://openai.com/index/whisper/",
+    "query": "ओपनएआई व्हिस्पर क्या है?"
+  },
+  {
+    "id": "p117",
+    "title": "Browser dictation network errors",
+    "text": "Some browsers send audio to a remote speech recognition service by default. Browser dictation can fail with a network error even when the microphone works. On-device recognition depends on browser and language support.",
+    "language": "en",
+    "source": "MDN Web Docs",
+    "url": "https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition",
+    "query": "Why does browser speech recognition need a network connection?"
+  },
+  {
+    "id": "p117-hi",
+    "title": "ब्राउज़र में डिक्टेशन की नेटवर्क त्रुटि",
+    "text": "कुछ ब्राउज़र आवाज़ पहचानने के लिए ऑडियो दूर के सर्वर पर भेजते हैं। उस सेवा से संपर्क न होने पर माइक काम करते हुए भी डिक्टेशन रुक सकता है। डिवाइस पर ही आवाज़ पहचानने की सुविधा ब्राउज़र और भाषा पर निर्भर करती है।",
+    "language": "hi",
+    "source": "MDN Web Docs",
+    "url": "https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition",
+    "query": "माइक चलने पर भी ब्राउज़र में आवाज़ पहचानने में नेटवर्क त्रुटि क्यों आती है?"
+  },
+  {
+    "id": "p118",
+    "title": "Microphone access in a browser",
+    "text": "A web app can request microphone access with getUserMedia in a secure context such as HTTPS or localhost. The user must grant permission. If access is denied, review the microphone permissions for that site and the browser in system settings.",
+    "language": "en",
+    "source": "MDN Web Docs",
+    "url": "https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia",
+    "query": "How can a web app request microphone permission?"
+  },
+  {
+    "id": "p118-hi",
+    "title": "ब्राउज़र को माइक्रोफ़ोन की अनुमति",
+    "text": "वेब ऐप HTTPS या localhost जैसे सुरक्षित संदर्भ में getUserMedia से माइक्रोफ़ोन का उपयोग करने की अनुमति माँग सकता है। उपयोगकर्ता की सहमति ज़रूरी है। अनुमति न मिलने पर साइट और सिस्टम की सेटिंग में ब्राउज़र के माइक की अनुमति जाँचें।",
+    "language": "hi",
+    "source": "MDN Web Docs",
+    "url": "https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia",
+    "query": "वेब ऐप को माइक्रोफ़ोन की अनुमति कैसे दें?"
+  },
+  {
+    "id": "p119",
+    "title": "Speech recognition and synthesis",
+    "text": "Speech-to-text (STT) recognizes spoken words and produces a transcript. Text-to-speech (TTS), also called speech synthesis, reads written text aloud using a voice. A voice assistant can use STT for the question and TTS for the reply.",
+    "language": "en",
+    "source": "MDN Web Docs",
+    "url": "https://developer.mozilla.org/en-US/docs/Web/API/Web_Speech_API",
+    "query": "What is the difference between speech-to-text and text-to-speech?"
+  },
+  {
+    "id": "p119-hi",
+    "title": "स्पीच-टू-टेक्स्ट और टेक्स्ट-टू-स्पीच",
+    "text": "स्पीच-टू-टेक्स्ट (STT) बोली को लिखित पाठ में बदलता है। टेक्स्ट-टू-स्पीच (TTS) लिखे हुए शब्दों को आवाज़ में पढ़कर सुनाता है। वॉइस असिस्टेंट सवाल सुनने के लिए STT और जवाब सुनाने के लिए TTS का उपयोग कर सकता है।",
+    "language": "hi",
+    "source": "MDN Web Docs",
+    "url": "https://developer.mozilla.org/en-US/docs/Web/API/Web_Speech_API",
+    "query": "STT और TTS में क्या अंतर है?"
+  },
+  {
+    "id": "p120",
+    "title": "Document chunking and overlap",
+    "text": "Chunking splits a long document into smaller passages for indexing and retrieval. When adjacent chunks overlap, a sentence near the split can appear in both. This helps preserve context, at the cost of storing some text twice.",
+    "language": "en",
+    "source": "Microsoft Learn",
+    "url": "https://learn.microsoft.com/en-us/azure/search/vector-search-how-to-chunk-documents",
+    "query": "Why split documents into overlapping chunks?"
+  },
+  {
+    "id": "p120-hi",
+    "title": "दस्तावेज़ के छोटे अंश और ओवरलैप",
+    "text": "चंकिंग में लंबे दस्तावेज़ को खोज के लिए छोटे अंशों में बाँटा जाता है। ओवरलैप रखने पर सीमा के पास का वाक्य दोनों अंशों में रह सकता है। इससे संदर्भ बचता है लेकिन कुछ पाठ दो बार जमा होता है।",
+    "language": "hi",
+    "source": "Microsoft Learn",
+    "url": "https://learn.microsoft.com/en-us/azure/search/vector-search-how-to-chunk-documents",
+    "query": "दस्तावेज़ को छोटे हिस्सों में बाँटते समय ओवरलैप क्यों रखते हैं?"
+  },
+  {
+    "id": "p121",
+    "title": "Cosine similarity and dot product",
+    "text": "Cosine similarity measures how closely two nonzero vectors point in the same direction. Divide each vector by its length and take their dot product. For unit vectors this is the same as their inner product.",
+    "language": "en",
+    "source": "Faiss wiki",
+    "url": "https://github.com/facebookresearch/faiss/wiki/MetricType-and-distances",
+    "query": "How is cosine similarity computed for two vectors?"
+  },
+  {
+    "id": "p121-hi",
+    "title": "कोसाइन समानता और डॉट प्रोडक्ट",
+    "text": "कोसाइन समानता बताती है कि दो अशून्य वेक्टरों की दिशाएँ कितनी मिलती हैं। पहले हर वेक्टर को उसकी लंबाई से भाग दें और फिर दोनों का डॉट प्रोडक्ट निकालें। इकाई वेक्टरों के लिए यही उनका इनर प्रोडक्ट होता है।",
+    "language": "hi",
+    "source": "Faiss wiki",
+    "url": "https://github.com/facebookresearch/faiss/wiki/MetricType-and-distances",
+    "query": "दो वेक्टरों की कोसाइन समानता कैसे निकालें?"
+  },
+  {
+    "id": "p122",
+    "title": "Exact search with IndexFlatIP",
+    "text": "In FAISS, IndexFlatIP searches all stored vectors for the highest inner products. IndexFlatL2 searches for the smallest squared Euclidean distances. Both perform exact search. For cosine search with IndexFlatIP, normalize both document and query vectors.",
+    "language": "en",
+    "source": "Faiss wiki",
+    "url": "https://github.com/facebookresearch/faiss/wiki/Faiss-indexes",
+    "query": "What is the difference between IndexFlatIP and IndexFlatL2?"
+  },
+  {
+    "id": "p122-hi",
+    "title": "फ़ैस में सटीक खोज",
+    "text": "FAISS में IndexFlatIP सभी वेक्टरों में सबसे बड़े इनर प्रोडक्ट खोजता है। IndexFlatL2 सबसे छोटी वर्गित यूक्लिडीय दूरियाँ खोजता है। दोनों सटीक खोज करते हैं। IndexFlatIP से कोसाइन खोज करने के लिए सवाल और दस्तावेज़ दोनों के वेक्टर की लंबाई एक करें।",
+    "language": "hi",
+    "source": "Faiss wiki",
+    "url": "https://github.com/facebookresearch/faiss/wiki/Faiss-indexes",
+    "query": "IndexFlatIP और IndexFlatL2 में क्या अंतर है?"
+  },
+  {
+    "id": "p123",
+    "title": "Interpreting E5 similarity scores",
+    "text": "An E5 similarity score of 0.9 does not mean the answer has a 90% chance of being correct. Multilingual E5 cosine scores often cluster between 0.7 and 1.0. The order of the passages matters, and a high ranking alone cannot verify a fact.",
+    "language": "en",
+    "source": "intfloat",
+    "url": "https://huggingface.co/intfloat/multilingual-e5-small",
+    "query": "Does an E5 similarity score of 0.9 mean the answer is 90 percent correct?"
+  },
+  {
+    "id": "p123-hi",
+    "title": "ई5 के समानता स्कोर का मतलब",
+    "text": "E5 में 0.9 का समानता स्कोर जवाब के 90 प्रतिशत सही होने की संभावना नहीं बताता। मल्टीलिंगुअल ई5 के कोसाइन स्कोर अक्सर 0.7 से 1.0 के बीच होते हैं। अंशों का आपसी क्रम उपयोगी है, लेकिन सबसे ऊपर आने से कोई तथ्य सही साबित नहीं होता।",
+    "language": "hi",
+    "source": "intfloat",
+    "url": "https://huggingface.co/intfloat/multilingual-e5-small",
+    "query": "क्या E5 में 0.9 स्कोर का मतलब 90 प्रतिशत सही जवाब है?"
+  },
+  {
+    "id": "p124",
+    "title": "The Transformer architecture",
+    "text": "The 2017 paper “Attention Is All You Need” by Vaswani and colleagues introduced the Transformer. The architecture uses attention to model relationships between positions in a sequence without relying on recurrent or convolutional layers.",
+    "language": "en",
+    "source": "Vaswani et al.",
+    "url": "https://arxiv.org/abs/1706.03762",
+    "query": "Which paper introduced the Transformer architecture?"
+  },
+  {
+    "id": "p124-hi",
+    "title": "ट्रांसफ़ॉर्मर आर्किटेक्चर",
+    "text": "वासवानी और उनके सहयोगियों ने 2017 के शोधपत्र “Attention Is All You Need” में ट्रांसफ़ॉर्मर पेश किया। इसमें क्रम के अलग-अलग स्थानों के बीच संबंध सीखने के लिए अटेंशन का उपयोग होता है। इसके लिए रिकरेंट या कन्वोल्यूशन परतें ज़रूरी नहीं हैं।",
+    "language": "hi",
+    "source": "Vaswani et al.",
+    "url": "https://arxiv.org/abs/1706.03762",
+    "query": "ट्रांसफ़ॉर्मर आर्किटेक्चर किस शोधपत्र में पेश किया गया था?"
+  },
+  {
+    "id": "p125",
+    "title": "Structured output from Gemini",
+    "text": "Gemini can generate structured output using a JSON schema that describes the expected fields and data types. The application should still check the meaning of the values. A valid JSON object can contain an incorrect date or name.",
+    "language": "en",
+    "source": "Google AI",
+    "url": "https://ai.google.dev/gemini-api/docs/structured-output",
+    "query": "Can Gemini return structured JSON?"
+  },
+  {
+    "id": "p125-hi",
+    "title": "जेमिनी से संरचित आउटपुट",
+    "text": "Gemini को JSON स्कीमा में अपेक्षित फ़ील्ड और डेटा के प्रकार बताकर संरचित आउटपुट लिया जा सकता है। ऐप को मानों का अर्थ भी जाँचना चाहिए। सही प्रारूप वाले JSON में भी तारीख या नाम गलत हो सकता है।",
+    "language": "hi",
+    "source": "Google AI",
+    "url": "https://ai.google.dev/gemini-api/docs/structured-output",
+    "query": "क्या Gemini से तय प्रारूप में JSON मिल सकता है?"
+  },
+  {
+    "id": "p126",
+    "title": "Capital of Goa",
+    "text": "Panaji, also called Panjim, is the capital city of Goa. It stands on the left bank of the Mandovi estuary.",
+    "language": "en",
+    "source": "Encyclopaedia Britannica",
+    "url": "https://www.britannica.com/place/Goa",
+    "query": "What is the capital of Goa?"
+  },
+  {
+    "id": "p126-hi",
+    "title": "गोवा की राजधानी",
+    "text": "गोवा की राजधानी पणजी है। इसे पंजिम भी कहा जाता है। यह शहर मांडवी नदी के मुहाने के बाएँ किनारे पर बसा है।",
+    "language": "hi",
+    "source": "Encyclopaedia Britannica",
+    "url": "https://www.britannica.com/place/Goa",
+    "query": "गोवा की राजधानी क्या है?"
+  },
+  {
+    "id": "p127",
+    "title": "Goa population in the 2011 Census",
+    "text": "The 2011 Census recorded a population of 1,458,545 people in Goa. This is a historical census count. The population in the 2001 Census was 1,347,668.",
+    "language": "en",
+    "source": "Census2011.co.in",
+    "url": "https://www.census2011.co.in/census/state/goa.html",
+    "query": "What was the population of Goa in 2011?"
+  },
+  {
+    "id": "p127-hi",
+    "title": "2011 की जनगणना में गोवा की आबादी",
+    "text": "2011 की जनगणना के अनुसार गोवा की जनसंख्या 14,58,545 थी। यह उस वर्ष की गिनती है। 2001 की जनगणना में गोवा की आबादी 13,47,668 थी।",
+    "language": "hi",
+    "source": "Census2011.co.in",
+    "url": "https://www.census2011.co.in/census/state/goa.html",
+    "query": "2011 में गोवा की जनसंख्या कितनी थी?"
+  },
+  {
+    "id": "p128",
+    "title": "Land area of Goa",
+    "text": "Goa covers an area of 3,702 square kilometres on the west coast of India. Its western boundary is the Arabian Sea.",
+    "language": "en",
+    "source": "India Brand Equity Foundation",
+    "url": "https://www.ibef.org/states/goa",
+    "query": "How large is Goa in square kilometres?"
+  },
+  {
+    "id": "p128-hi",
+    "title": "गोवा का क्षेत्रफल",
+    "text": "भारत के पश्चिमी तट पर स्थित गोवा का क्षेत्रफल 3,702 वर्ग किलोमीटर है। इसकी पश्चिमी सीमा अरब सागर से लगती है।",
+    "language": "hi",
+    "source": "India Brand Equity Foundation",
+    "url": "https://www.ibef.org/states/goa",
+    "query": "गोवा का क्षेत्रफल कितने वर्ग किलोमीटर है?"
+  },
+  {
+    "id": "p129",
+    "title": "Languages of Goa",
+    "text": "Konkani is the official language of Goa. Marathi and English are also widely spoken in the state.",
+    "language": "en",
+    "source": "Encyclopaedia Britannica",
+    "url": "https://www.britannica.com/place/Goa",
+    "query": "Which language is official in Goa?"
+  },
+  {
+    "id": "p129-hi",
+    "title": "गोवा की भाषाएँ",
+    "text": "गोवा की राजभाषा कोंकणी है। राज्य में मराठी और अंग्रेज़ी भी व्यापक रूप से बोली जाती हैं।",
+    "language": "hi",
+    "source": "Encyclopaedia Britannica",
+    "url": "https://www.britannica.com/place/Goa",
+    "query": "गोवा की राजभाषा कौन सी है?"
+  },
+  {
+    "id": "p130",
+    "title": "Goa Statehood Day",
+    "text": "Goa became the 25th state of India on 30 May 1987. This is the date of Goa’s statehood.",
+    "language": "en",
+    "source": "South Goa District",
+    "url": "https://southgoa.nic.in/about-district/",
+    "query": "When did Goa become a state?"
+  },
+  {
+    "id": "p130-hi",
+    "title": "गोवा का स्थापना दिवस",
+    "text": "गोवा को 30 मई 1987 को राज्य का दर्जा मिला। उस दिन गोवा भारत का 25वाँ राज्य बना।",
+    "language": "hi",
+    "source": "South Goa District",
+    "url": "https://southgoa.nic.in/about-district/",
+    "query": "गोवा को राज्य का दर्जा कब मिला?"
+  },
+  {
+    "id": "p131",
+    "title": "Rivers of South Goa",
+    "text": "The Zuari, Talpona, Sal and Galgibag are rivers in South Goa. The Zuari and Mandovi have also been used to transport ore to Mormugao harbour.",
+    "language": "en",
+    "source": "South Goa District",
+    "url": "https://southgoa.nic.in/about-district/",
+    "query": "Which rivers flow through South Goa?"
+  },
+  {
+    "id": "p131-hi",
+    "title": "दक्षिण गोवा की नदियाँ",
+    "text": "जुआरी, तालपोना, साल और गलगीबाग दक्षिण गोवा की नदियाँ हैं। जुआरी और मांडवी के रास्ते मोरमुगाओ बंदरगाह तक खनिज अयस्क भी पहुँचाया जाता रहा है।",
+    "language": "hi",
+    "source": "South Goa District",
+    "url": "https://southgoa.nic.in/about-district/",
+    "query": "दक्षिण गोवा में कौन सी नदियाँ बहती हैं?"
+  },
+  {
+    "id": "p132",
+    "title": "Churches and convents of Old Goa",
+    "text": "The Basilica of Bom Jesus in Old Goa contains the tomb of Saint Francis Xavier. It is part of the Churches and Convents of Goa UNESCO World Heritage site.",
+    "language": "en",
+    "source": "UNESCO World Heritage Centre",
+    "url": "https://whc.unesco.org/en/list/234/",
+    "query": "Where is the tomb of Saint Francis Xavier?"
+  },
+  {
+    "id": "p132-hi",
+    "title": "पुराने गोवा के चर्च और मठ",
+    "text": "संत फ्रांसिस ज़ेवियर की समाधि पुराने गोवा के बॉम जीसस बेसिलिका में है। यह यूनेस्को की विश्व धरोहर सूची में शामिल गोवा के चर्चों और मठों का हिस्सा है।",
+    "language": "hi",
+    "source": "UNESCO World Heritage Centre",
+    "url": "https://whc.unesco.org/en/list/234/",
+    "query": "संत फ्रांसिस ज़ेवियर की समाधि कहाँ है?"
+  },
+  {
+    "id": "p133",
+    "title": "India and its capital",
+    "text": "New Delhi is the national capital of India. India is a country in South Asia, divided into states and union territories.",
+    "language": "en",
+    "source": "Encyclopaedia Britannica",
+    "url": "https://www.britannica.com/place/India",
+    "query": "What is the capital of India?"
+  },
+  {
+    "id": "p133-hi",
+    "title": "भारत की राजधानी",
+    "text": "भारत की राष्ट्रीय राजधानी नई दिल्ली है। भारत दक्षिण एशिया का एक देश है जो राज्यों और केंद्रशासित प्रदेशों में बँटा है।",
+    "language": "hi",
+    "source": "Encyclopaedia Britannica",
+    "url": "https://www.britannica.com/place/India",
+    "query": "भारत की राजधानी कहाँ है?"
+  },
+  {
+    "id": "p134",
+    "title": "Indian currency",
+    "text": "India’s currency is the Indian rupee. The symbol ₹ was officially approved in July 2010.",
+    "language": "en",
+    "source": "Encyclopaedia Britannica",
+    "url": "https://www.britannica.com/place/India",
+    "query": "What is the currency of India?"
+  },
+  {
+    "id": "p134-hi",
+    "title": "भारत की मुद्रा",
+    "text": "भारत की मुद्रा भारतीय रुपया है। रुपये के चिह्न ₹ को जुलाई 2010 में आधिकारिक मंज़ूरी मिली।",
+    "language": "hi",
+    "source": "Encyclopaedia Britannica",
+    "url": "https://www.britannica.com/place/India",
+    "query": "भारत की मुद्रा क्या है?"
+  },
+  {
+    "id": "p135",
+    "title": "Taj Mahal in Agra",
+    "text": "Mughal emperor Shah Jahan commissioned the Taj Mahal in Agra in memory of Mumtaz Mahal. The white marble mausoleum stands on the bank of the Yamuna River.",
+    "language": "en",
+    "source": "UNESCO World Heritage Centre",
+    "url": "https://whc.unesco.org/en/list/252/",
+    "query": "Who built the Taj Mahal and why?"
+  },
+  {
+    "id": "p135-hi",
+    "title": "आगरा का ताज महल",
+    "text": "मुगल सम्राट शाहजहाँ ने मुमताज़ महल की याद में आगरा में ताज महल बनवाया था। सफ़ेद संगमरमर का यह मकबरा यमुना नदी के किनारे स्थित है।",
+    "language": "hi",
+    "source": "UNESCO World Heritage Centre",
+    "url": "https://whc.unesco.org/en/list/252/",
+    "query": "ताज महल किसने और किसकी याद में बनवाया था?"
+  },
+  {
+    "id": "p136",
+    "title": "Ajanta Caves",
+    "text": "The Ajanta Caves in Maharashtra are known for Buddhist paintings and sculptures. The earliest cave monuments date to the second and first centuries BCE.",
+    "language": "en",
+    "source": "UNESCO World Heritage Centre",
+    "url": "https://whc.unesco.org/en/list/242/",
+    "query": "What are the Ajanta Caves famous for?"
+  },
+  {
+    "id": "p136-hi",
+    "title": "अजंता की गुफाएँ",
+    "text": "महाराष्ट्र की अजंता गुफाएँ बौद्ध चित्रों और मूर्तियों के लिए प्रसिद्ध हैं। यहाँ के सबसे पुराने गुफा स्मारक ईसा पूर्व दूसरी और पहली शताब्दी के हैं।",
+    "language": "hi",
+    "source": "UNESCO World Heritage Centre",
+    "url": "https://whc.unesco.org/en/list/242/",
+    "query": "अजंता की गुफाएँ क्यों प्रसिद्ध हैं?"
+  },
+  {
+    "id": "p137",
+    "title": "Ellora Caves",
+    "text": "The Ellora complex in Maharashtra includes 34 rock-cut monasteries and temples. These caves represent Buddhist, Hindu and Jain traditions.",
+    "language": "en",
+    "source": "UNESCO World Heritage Centre",
+    "url": "https://whc.unesco.org/en/list/243/",
+    "query": "How many caves are there at Ellora?"
+  },
+  {
+    "id": "p137-hi",
+    "title": "एलोरा की गुफाएँ",
+    "text": "महाराष्ट्र के एलोरा में चट्टान को काटकर बनाए गए 34 मठ और मंदिर हैं। ये गुफाएँ बौद्ध, हिंदू और जैन परंपराओं से जुड़ी हैं।",
+    "language": "hi",
+    "source": "UNESCO World Heritage Centre",
+    "url": "https://whc.unesco.org/en/list/243/",
+    "query": "एलोरा में कितनी गुफाएँ हैं?"
+  },
+  {
+    "id": "p138",
+    "title": "Hampi and Vijayanagara",
+    "text": "Hampi is in Karnataka, in the basin of the Tungabhadra River. It was the last capital of the Vijayanagara kingdom.",
+    "language": "en",
+    "source": "UNESCO World Heritage Centre",
+    "url": "https://whc.unesco.org/en/list/241/",
+    "query": "Where is Hampi and which kingdom had its capital there?"
+  },
+  {
+    "id": "p138-hi",
+    "title": "हम्पी और विजयनगर",
+    "text": "हम्पी कर्नाटक में तुंगभद्रा नदी की घाटी में है। यह विजयनगर साम्राज्य की अंतिम राजधानी थी।",
+    "language": "hi",
+    "source": "UNESCO World Heritage Centre",
+    "url": "https://whc.unesco.org/en/list/241/",
+    "query": "हम्पी कहाँ है और यह किस राज्य की राजधानी थी?"
+  },
+  {
+    "id": "p139",
+    "title": "Sun Temple at Konark",
+    "text": "The thirteenth-century Sun Temple at Konark represents the chariot of the sun god Surya. Its 24 carved wheels are decorated with symbolic designs.",
+    "language": "en",
+    "source": "UNESCO World Heritage Centre",
+    "url": "https://whc.unesco.org/en/list/246/",
+    "query": "How many wheels does the Konark Sun Temple have?"
+  },
+  {
+    "id": "p139-hi",
+    "title": "कोणार्क का सूर्य मंदिर",
+    "text": "तेरहवीं शताब्दी में बने कोणार्क सूर्य मंदिर का आकार सूर्य देव के रथ जैसा है। इसके 24 पहियों पर प्रतीकात्मक आकृतियाँ उकेरी गई हैं।",
+    "language": "hi",
+    "source": "UNESCO World Heritage Centre",
+    "url": "https://whc.unesco.org/en/list/246/",
+    "query": "कोणार्क के सूर्य मंदिर में कितने पहिए हैं?"
+  },
+  {
+    "id": "p140",
+    "title": "ISRO foundation and headquarters",
+    "text": "The Indian Space Research Organisation (ISRO) is India’s space agency. It was formed on 15 August 1969, succeeding INCOSPAR. ISRO has its headquarters in Bengaluru.",
+    "language": "en",
+    "source": "ISRO",
+    "url": "https://www.isro.gov.in/profile.html",
+    "query": "When was ISRO formed and where is it based?"
+  },
+  {
+    "id": "p140-hi",
+    "title": "इसरो की स्थापना और मुख्यालय",
+    "text": "भारतीय अंतरिक्ष अनुसंधान संगठन (इसरो) भारत की अंतरिक्ष एजेंसी है। इसकी स्थापना 15 अगस्त 1969 को इन्कोस्पार की जगह हुई। इसरो का मुख्यालय बेंगलुरु में है।",
+    "language": "hi",
+    "source": "ISRO",
+    "url": "https://www.isro.gov.in/profile.html",
+    "query": "इसरो की स्थापना कब हुई और इसका मुख्यालय कहाँ है?"
+  },
+  {
+    "id": "p141",
+    "title": "Chandrayaan-3 Moon landing",
+    "text": "India’s Chandrayaan-3 mission landed near the Moon’s south pole on 23 August 2023. The mission included a lander and a rover.",
+    "language": "en",
+    "source": "NASA Science",
+    "url": "https://science.nasa.gov/mission/chandrayaan-3/",
+    "query": "When and where did Chandrayaan-3 land?"
+  },
+  {
+    "id": "p141-hi",
+    "title": "चंद्रयान-3 की चंद्रमा पर लैंडिंग",
+    "text": "भारत का चंद्रयान-3 मिशन 23 अगस्त 2023 को चंद्रमा के दक्षिणी ध्रुव के पास उतरा था। इस मिशन में एक लैंडर और एक रोवर शामिल थे।",
+    "language": "hi",
+    "source": "NASA Science",
+    "url": "https://science.nasa.gov/mission/chandrayaan-3/",
+    "query": "चंद्रयान-3 कब और कहाँ उतरा था?"
+  },
+  {
+    "id": "p142",
+    "title": "Chandrayaan-3 science experiments",
+    "text": "The ChaSTE experiment on the Chandrayaan-3 lander was designed to measure the temperature and thermal conductivity of the lunar surface. A separate instrument, ILSA, was designed to detect seismic activity near the landing site.",
+    "language": "en",
+    "source": "ISRO",
+    "url": "https://www.isro.gov.in/Chandrayaan3_Details.html",
+    "query": "What did the ChaSTE instrument on Chandrayaan-3 measure?"
+  },
+  {
+    "id": "p142-hi",
+    "title": "चंद्रयान-3 के वैज्ञानिक प्रयोग",
+    "text": "चंद्रयान-3 के लैंडर का चास्टे (ChaSTE) प्रयोग चंद्र सतह का तापमान और ऊष्मा चालकता मापने के लिए बनाया गया था। इल्सा (ILSA) उपकरण का काम लैंडिंग स्थल के पास भूकंपीय गतिविधि का पता लगाना था।",
+    "language": "hi",
+    "source": "ISRO",
+    "url": "https://www.isro.gov.in/Chandrayaan3_Details.html",
+    "query": "चंद्रयान-3 के चास्टे उपकरण का उद्देश्य क्या था?"
+  },
+  {
+    "id": "p143",
+    "title": "Aditya-L1 solar observatory",
+    "text": "Aditya-L1 is an Indian solar observatory. Its orbit around the Sun–Earth L1 point, about 1.5 million kilometres from Earth, allows it to watch the Sun continuously. Its seven payloads study the Sun and its surroundings.",
+    "language": "en",
+    "source": "ISRO",
+    "url": "https://www.isro.gov.in/Aditya_L1.html",
+    "query": "What is the purpose of Aditya-L1?"
+  },
+  {
+    "id": "p143-hi",
+    "title": "आदित्य-एल1 सौर वेधशाला",
+    "text": "आदित्य-एल1 भारत की सौर वेधशाला है। पृथ्वी से लगभग 15 लाख किलोमीटर दूर सूर्य और पृथ्वी के बीच एल1 बिंदु की परिक्रमा करते हुए यह लगातार सूर्य को देख सकती है। इसके सात उपकरण सूर्य और उसके आसपास का अध्ययन करते हैं।",
+    "language": "hi",
+    "source": "ISRO",
+    "url": "https://www.isro.gov.in/Aditya_L1.html",
+    "query": "आदित्य-एल1 का उद्देश्य क्या है?"
+  },
+  {
+    "id": "p144",
+    "title": "Mars Orbiter Mission",
+    "text": "India launched the Mars Orbiter Mission (MOM) on 5 November 2013 aboard PSLV-C25. This first Indian interplanetary mission carried five scientific instruments to study the surface and atmosphere of Mars.",
+    "language": "en",
+    "source": "ISRO",
+    "url": "https://www.isro.gov.in/MarsOrbiterMissionSpacecraft.html",
+    "query": "When was India’s Mars Orbiter Mission launched?"
+  },
+  {
+    "id": "p144-hi",
+    "title": "मंगलयान का प्रक्षेपण",
+    "text": "भारत ने 5 नवंबर 2013 को पीएसएलवी-सी25 से मंगलयान यानी मार्स ऑर्बिटर मिशन का प्रक्षेपण किया था। भारत के इस पहले अंतरग्रहीय मिशन में मंगल की सतह और वायुमंडल के अध्ययन के लिए पाँच वैज्ञानिक उपकरण थे।",
+    "language": "hi",
+    "source": "ISRO",
+    "url": "https://www.isro.gov.in/MarsOrbiterMissionSpacecraft.html",
+    "query": "भारत ने मंगलयान कब लॉन्च किया था?"
+  },
+  {
+    "id": "p145",
+    "title": "NavIC satellite navigation",
+    "text": "NavIC stands for Navigation with Indian Constellation. It is India’s regional satellite system for positioning, navigation and timing. Its coverage includes India and an area extending about 1,500 kilometres beyond the Indian boundary.",
+    "language": "en",
+    "source": "ISRO",
+    "url": "https://www.isro.gov.in/SatelliteNavigationServices.html",
+    "query": "What is NavIC and which area does it cover?"
+  },
+  {
+    "id": "p145-hi",
+    "title": "नाविक उपग्रह नेविगेशन",
+    "text": "नाविक (NavIC) भारत की क्षेत्रीय उपग्रह प्रणाली है जो स्थान, दिशा और समय की जानकारी देती है। इसका पूरा नाम Navigation with Indian Constellation है। इसका कवरेज भारत और उसकी सीमा से लगभग 1,500 किलोमीटर आगे तक है।",
+    "language": "hi",
+    "source": "ISRO",
+    "url": "https://www.isro.gov.in/SatelliteNavigationServices.html",
+    "query": "नाविक प्रणाली क्या है और कहाँ काम करती है?"
+  },
+  {
+    "id": "p146",
+    "title": "Machine learning",
+    "text": "Machine learning (ML) is a branch of artificial intelligence in which models learn patterns from examples to make predictions about new data. For example, a spam filter learns from messages labeled as spam or legitimate and uses those patterns to classify new email.",
+    "language": "en",
+    "source": "Google",
+    "url": "https://developers.google.com/machine-learning/intro-to-ml/what-is-ml",
+    "query": "What is machine learning?"
+  },
+  {
+    "id": "p146-hi",
+    "title": "मशीन लर्निंग",
+    "text": "मशीन लर्निंग कृत्रिम बुद्धिमत्ता की एक शाखा है। इसमें मॉडल उदाहरणों से पैटर्न सीखते हैं और नए डेटा पर अनुमान लगाते हैं। जैसे, स्पैम फ़िल्टर पहले से चिह्नित ईमेल से सीखकर नए संदेशों को वर्गीकृत करता है।",
+    "language": "hi",
+    "source": "Google",
+    "url": "https://developers.google.com/machine-learning/intro-to-ml/what-is-ml",
+    "query": "मशीन लर्निंग क्या है?"
+  }
+]

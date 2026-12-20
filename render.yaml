@@ -1,28 +1,31 @@
 services:
   - type: web
     name: echoseek-backend
-    env: python
+    runtime: python
     region: singapore
-    buildCommand: pip install --no-cache-dir -r backend/requirements.txt && PYTHONPATH=backend python scripts/prepare_dataset_subset.py && PYTHONPATH=backend python scripts/generate_embeddings.py
-    startCommand: cd backend && uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1
+    plan: standard
+    autoDeploy: false
+    buildCommand: pip install -r backend/requirements.lock && PYTHONPATH=backend python -c "from app.core.embedding import EmbeddingEngine; from app.services.whisper import download_model; EmbeddingEngine(); download_model()"
+    startCommand: HF_HUB_OFFLINE=1 uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port $PORT --workers 1
+    healthCheckPath: /api/health
+    disk:
+      name: echoseek-data
+      mountPath: /var/data
+      sizeGB: 1
     envVars:
       - key: PYTHON_VERSION
-        value: 3.11.0
-      - key: PYTHONPATH
-        value: backend
-      - key: TORCH_NUM_THREADS
-        value: "1"
+        value: "3.12.14"
+      - key: HF_HOME
+        value: .hf-cache
+      - key: DATA_DIR
+        value: /var/data
+      - key: ENVIRONMENT
+        value: production
+      - key: ACCESS_KEY
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
       - key: OMP_NUM_THREADS
-        value: "1"
-      - key: MKL_NUM_THREADS
-        value: "1"
-      - key: WEB_CONCURRENCY
         value: "1"
       - key: TOKENIZERS_PARALLELISM
         value: "false"
-      - key: GEMINI_API_KEY
-        sync: false
-      - key: SARVAM_API_KEY
-        sync: false
-      - key: CORS_ORIGINS
-        value: '["*"]'
