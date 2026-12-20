@@ -62,6 +62,7 @@ export function createDive(canvas, beforeFrame) {
   haze.height = 128;
   const illumination = haze.getContext("2d");
   const light = new Image();
+  const reef = new Image();
   let previousDepth;
   const surface = document.querySelectorAll(".pond,.water-layer");
   const motion = document.querySelector(".motion");
@@ -203,47 +204,35 @@ export function createDive(canvas, beforeFrame) {
     }
     c.restore();
   }
-  function grass(t) {
-    const y = (1.04 + (3 - camera) * 1.52) * height;
-    if (y > height * 1.75) return;
-    for (let i = 0; i < 28; i++) {
-      const dir = i % 2 ? -1 : 1;
-      const x = (dir === 1 ? 0 : width) + dir * width * 0.1 * seed(i + 80);
-      const h = height * (0.11 + 0.4 * seed(i + 20));
-      const sway =
-        h * (0.14 * sin(t * 0.67 + i * 0.2) + 0.14 * sin(t * 0.9) + 0.12);
-      c.save();
-      c.translate(x, y);
-      c.scale(dir, 1);
-      const blade = c.createLinearGradient(0, 0, sway, -h);
-      blade.addColorStop(0, "#021c21");
-      blade.addColorStop(0.68, "#144435ef");
-      blade.addColorStop(1, i % 3 ? "#678441b0" : "#999849be");
-      c.fillStyle = blade;
-      c.beginPath();
-      c.moveTo(0, 0);
-      c.bezierCurveTo(
-        h * 0.11,
-        -h * 0.38,
-        sway - h * 0.28,
-        -h * 0.79,
-        sway,
-        -h,
-      );
-      c.bezierCurveTo(
-        sway - h * 0.18,
-        -h * 0.71,
-        h * 0.14,
-        -h * 0.3,
-        h * 0.025,
+  // Keep the outcrops anchored to the stones, under the moving light.
+  // The two halves of the transparent texture have different silhouettes.
+  function drawReef(bottom) {
+    if (!reef.naturalWidth) return;
+    const half = reef.naturalWidth / 2;
+    const space = mobile
+      ? Math.min(width * 0.29, Math.max(0, (width - 180) / 2))
+      : width * 0.158;
+    const size = Math.min(space, height * 0.34);
+    if (!size || bottom - size > height) return;
+    c.save();
+    c.globalAlpha = mobile ? 1 : 0.84;
+    for (let side = 0; side < 2; side++) {
+      const span = side ? size * 0.86 : size;
+      const rise = (span * reef.naturalHeight) / half;
+      const x = side ? width - span * 0.97 : -span * 0.045;
+      c.drawImage(
+        reef,
+        side * half,
         0,
+        half,
+        reef.naturalHeight,
+        x,
+        bottom - rise * (side ? 0.8 : 0.75),
+        span,
+        rise,
       );
-      c.fill();
-      c.lineWidth = 0.65;
-      c.strokeStyle = "#b2b84b91";
-      c.stroke();
-      c.restore();
     }
+    c.restore();
   }
   function paint(dt) {
     const t = clock;
@@ -262,11 +251,11 @@ export function createDive(canvas, beforeFrame) {
     if (!light.naturalWidth) c.clearRect(0, 0, width, height);
     if (light.naturalWidth) c.drawImage(light, ox, oy, mapWidth, mapHeight);
 
+    drawReef(oy + mapHeight);
     const floor = oy + mapHeight - 0.42 * height;
     if (floor < height) glints(c, t, width, height, floor);
     shoals(t);
     school.draw(c, width, height, mobile, camera, dt);
-    grass(t);
     suspended(t);
     illumination.setTransform(
       haze.width / width,
@@ -350,6 +339,9 @@ export function createDive(canvas, beforeFrame) {
   size.observe(canvas);
   light.onload = request;
   light.src = "/depth.webp";
+  reef.fetchPriority = "low";
+  reef.onload = request;
+  reef.src = "/reef.webp";
   window.addEventListener("pointermove", disturb, { passive: true });
   window.addEventListener("pointerdown", disturb, { passive: true });
   document.addEventListener("visibilitychange", request);
@@ -364,6 +356,7 @@ export function createDive(canvas, beforeFrame) {
       observer.disconnect();
       size.disconnect();
       light.onload = null;
+      reef.onload = null;
       window.removeEventListener("pointermove", disturb);
       window.removeEventListener("pointerdown", disturb);
       document.removeEventListener("visibilitychange", request);
