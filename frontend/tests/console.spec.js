@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import sample from "../../data/sample/demo.json";
 
 test("dictation accumulates earlier results and stops before review", async ({
   page,
@@ -225,7 +226,7 @@ test("compact voice console works without motion and cites the Hindi source", as
   await page.setViewportSize({ width: 320, height: 700 });
   await page.goto("/");
   await expect(
-    page.locator("#Ask").getByText(/90 shared passages/),
+    page.locator("#Ask").getByText(sample.length + " shared passages"),
   ).toBeVisible();
   await expect(page.getByLabel("Start recording")).toBeEnabled();
   expect(
