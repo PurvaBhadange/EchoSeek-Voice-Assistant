@@ -80,9 +80,24 @@ const tall = {
     L839 1551 L844 1537 Z`,
 };
 
+// Each closed contour is a separate floating surface. A damped spring
+// raises the touched edge, then settles when the pointer moves away.
+function parts(paths, flower) {
+  return paths.match(/M[^Z]+Z/g).map((d) => ({
+    path: new Path2D(d),
+    flower,
+    lift: 0,
+    speed: 0,
+    x: 0,
+    y: 0,
+  }));
+}
+
 export function lotusMask(width, height, water) {
   const art = width > height ? wide : tall;
   const cover = new Path2D(art.petals + art.leaves);
+  const surfaces = [...parts(art.petals, true), ...parts(art.leaves, false)];
+  let hovered;
   const mask = document.createElement("canvas");
   mask.width = water.cols;
   mask.height = water.rows;
@@ -104,6 +119,60 @@ export function lotusMask(width, height, water) {
   ctx.lineJoin = "round";
   return {
     src: art.src,
+    point(x, y, tap = false) {
+      const px = (x * art.width) / width,
+        py = (y * art.height) / height;
+      hovered = ctx.isPointInPath(cover, px, py)
+        ? surfaces.find((part) => ctx.isPointInPath(part.path, px, py))
+        : null;
+      if (hovered) {
+        hovered.x = px;
+        hovered.y = py;
+        if (tap) hovered.speed = 6;
+      }
+    },
+    leave(reset = false) {
+      hovered = null;
+      if (reset) for (const part of surfaces) part.lift = part.speed = 0;
+    },
+    draw(c, image, dt, time) {
+      for (const part of surfaces) {
+        const active = hovered === part;
+        if (!active && !part.lift && !part.speed) continue;
+        const target = active ? 1 + 0.12 * Math.sin(time * 3.4) : 0;
+        part.speed += ((target - part.lift) * 115 - part.speed * 14) * dt;
+        part.lift += part.speed * dt;
+        if (!active && Math.abs(part.lift) + Math.abs(part.speed) < 0.004)
+          part.lift = part.speed = 0;
+        if (part.lift <= 0) continue;
+        const { x, y, lift, path, flower } = part;
+        c.save();
+        c.scale(width / art.width, height / art.height);
+        // Keep the original silhouette sealed around the raised texture.
+        c.clip(path);
+        c.save();
+        c.translate(x, y - (flower ? 3 : 2) * lift);
+        c.rotate((flower ? 0.014 : -0.019) * lift);
+        c.scale(1 + 0.025 * lift, 1 + (flower ? 0.055 : 0.03) * lift);
+        c.drawImage(image, -x, -y, art.width, art.height);
+        c.restore();
+        const sheen = c.createRadialGradient(
+          x - 5,
+          y - 8,
+          0,
+          x,
+          y,
+          flower ? 74 : 90,
+        );
+        sheen.addColorStop(0, "rgba(255,244,196,0.18)");
+        sheen.addColorStop(0.65, "rgba(255,244,196,0)");
+        sheen.addColorStop(1, "rgba(1,22,31,0.09)");
+        c.globalAlpha = Math.min(1, lift);
+        c.fillStyle = sheen;
+        c.fill(path);
+        c.restore();
+      }
+    },
     covers(x, y) {
       const px = (x * art.width) / width,
         py = (y * art.height) / height;

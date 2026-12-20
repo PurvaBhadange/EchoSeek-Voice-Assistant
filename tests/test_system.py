@@ -233,7 +233,9 @@ def test_voice(cfg, transcript, status):
             assert obj["latency"]["total_ms"] >= obj["latency"]["stt_ms"] > 0
 
 
-@pytest.mark.parametrize("variant", ["good", "wrong_id", "invented", "timeout", "empty"])
+@pytest.mark.parametrize(
+    "variant", ["good", "wrong_id", "invented", "number", "name", "negation", "timeout", "empty"]
+)
 def test_citations_and_failure_handling(cfg, variant):
     calls = []
 
@@ -250,8 +252,14 @@ def test_citations_and_failure_handling(cfg, variant):
             citation["chunk_id"] = "unknown"
         if variant == "invented":
             citation["quote"] = "Goa is on the moon"
+        answers = {
+            "number": "Goa covers 123 square miles.",
+            "name": "Goa is in Japan.",
+            "negation": "Goa is not on the coast.",
+            "empty": "",
+        }
         body = {
-            "answer": "Goa lies on the southwest coast." if variant != "empty" else "",
+            "answer": answers.get(variant, "Goa lies on the southwest coast."),
             "citations": [citation],
         }
         return httpx.Response(
@@ -603,6 +611,8 @@ Skills
         ml = ask("Where did I use machine learning in my projects?")
         assert "Beacon" in ml["answer"] and "XGBoost" in ml["answer"]
         assert ml["sources"][0]["quote"] in resume
+        entire = ask("Where did I use machine learning in my entire project?")
+        assert "Beacon" in entire["answer"] and "XGBoost" in entire["answer"], entire
         assert ask("Which projects used TensorFlow?")["mode"] == "no_evidence"
         assert ask("Which is my favorite movie?")["mode"] == "no_evidence"
         assert ask("Which projects use Rust?")["mode"] == "no_evidence"
@@ -712,3 +722,37 @@ def test_answer_completes_sentence_split_between_chunks(client, cfg):
     ).json()
     assert result["answer"] == answer
     assert result["sources"][0]["quote"] == answer
+
+
+def test_named_profile_and_missing_attributes(client):
+    resume = """MI R A SHAH
+mira@example.org
+Experience
+Data Analyst
+Education
+Bachelor of Science
+Projects
+• Beacon – Fraud detection
+Python, XGBoost, React
+◦Goal: Detect suspicious transactions.
+◦ML Engine: XGBoost with 12 features."""
+    doc = client.post(V + "ingest", data={"text": resume}).json()
+
+    def ask(query, headers=A, **options):
+        return (
+            client.post(V + "query", headers=headers, json={"query": query, **options})
+            .raise_for_status()
+            .json()
+        )
+
+    profile = ask("Tell me about mira.")
+    assert "Data Analyst" in profile["answer"] and "Bachelor of Science" in profile["answer"]
+    assert all(ref["quote"] in resume and "@" not in ref["quote"] for ref in profile["sources"])
+    assert ask("Tell me about Mira.", headers=B)["mode"] == "no_evidence"
+    for q in ["What is Mira’s salary?", "Who is the CEO of Beacon?", "When was Beacon founded?"]:
+        assert ask(q, document_id=doc["id"])["mode"] == "no_evidence"
+    ml = ask("Where did I use machine learning in my entire project?")
+    assert "XGBoost with 12 features" in ml["answer"] and ml["sources"][0]["quote"] in resume
+    client.post(V + "ingest", data={"text": "MIRA LEE\nExperience\nDeveloper"})
+    assert ask("Who is Mira?")["mode"] == "no_evidence"
+    assert "Data Analyst" in ask("Who is Mira?", document_id=doc["id"])["answer"]

@@ -21,11 +21,10 @@ export function Source({ hit }) {
         </span>
       </div>
       <blockquote dir="auto">{hit.quote}</blockquote>
-      <small>
-        {hit.source}{" "}
+      <small className="source-link">
+        {hit.source}
         {hit.url && /^https?:\/\//.test(hit.url) && (
           <a target="_blank" rel="noopener noreferrer" href={hit.url}>
-            {" "}
             Open source <ExternalLink size={14} />
           </a>
         )}

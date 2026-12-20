@@ -352,6 +352,17 @@ details {
   margin-top: 16px;
   gap: 11px;
 }
+.source-link,
+.source-link a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.source-link a svg {
+  width: 14px;
+  height: 14px;
+}
 .tag {
   color: var(--sun);
   font-size: 0.85rem;

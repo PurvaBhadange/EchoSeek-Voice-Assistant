@@ -11,6 +11,7 @@ from app.core.chunker import Chunk, Document, split_document
 from app.core.embedding import DIM
 from app.core.evidence import PERSONAL, complete_sentences, focused_hits, intent
 from app.core.hybrid import Hit, Keywords, hybrid_search
+from app.core.profiles import profile_hits
 from pydantic import TypeAdapter
 
 
@@ -149,6 +150,10 @@ class Store:
             )
             if request:
                 return focused_hits(private, request, self.engine, vector, k, threshold)
+            if answering:
+                profile = profile_hits(private.chunks, query, self.engine, vector, threshold, k)
+                if profile is not None:
+                    return profile
             indexes.append(private)
         if query:
             hits = hybrid_search(indexes, query, vector, k, threshold)

@@ -2,7 +2,7 @@
 
 import re
 
-from app.core.evidence import FILLER, intent
+from app.core.evidence import FILLER, ML_TOOLS, intent
 from app.core.guardrails import source
 from app.core.hybrid import terms
 
@@ -12,17 +12,35 @@ def sentence(text):
     return text if text.endswith((".", "!", "?", "।", "。")) else text + "."
 
 
-def project_answer(quote, kind):
+def project_answer(quote, kind, anchors):
     heading, _, tools = quote.partition("\n")
     if not tools:
         return sentence(heading)
     title = re.split(r"\s+[–—|-]\s+", heading, maxsplit=1)
     name = title[0]
     description = title[1] if len(title) == 2 else ""
+    sections = re.split(
+        r"\s*◦?\s*(?:ML|machine learning)(?: engine| model)?\s*:\s*",
+        tools,
+        maxsplit=1,
+        flags=re.IGNORECASE,
+    )
+    tools = sections[0]
     parts = re.split(
         r"\s*◦?\s*(?:goal|purpose|objective):\s*", tools, maxsplit=1, flags=re.IGNORECASE
     )
     tools = parts[0].strip()
+    if kind == "projects" and ({"machine", "learning"} <= anchors or "ml" in anchors):
+        libraries = [t.strip() for t in tools.split(",") if set(terms(t)) & ML_TOOLS]
+        if libraries:
+            context = f" ({description})" if description else ""
+            if len(sections) == 2:
+                return sentence(
+                    f"{name}{context} uses a machine learning model described as “{sections[1].strip().rstrip('.')}”"
+                )
+            return sentence(
+                f"The document lists {' and '.join(libraries)} in the technology stack for {name}{context}"
+            )
     if len(parts) == 2 and kind == "overview":
         goal = " ".join(parts[1].split())
         if re.match(r"^(?:Turned|Built|Implemented|Created|Developed) ", goal):
@@ -47,13 +65,13 @@ def project_answer(quote, kind):
     return sentence(f"{name} uses {tools}")
 
 
-def focused_answer(query, hits, kind):
+def focused_answer(query, hits, kind, anchors):
     if kind == "experience":
         lines = [
             sentence("The document lists " + ", ".join(h.chunk.text.splitlines())) for h in hits
         ]
     else:
-        lines = [project_answer(h.chunk.text, kind) for h in hits]
+        lines = [project_answer(h.chunk.text, kind, anchors) for h in hits]
     if kind == "overview" and len(lines) > 1 and "project" in terms(query):
         lines.append("Which project would you like to explore?")
     return "\n\n".join(lines), [source(h, h.chunk.text) for h in hits]
@@ -116,5 +134,5 @@ def prose_answer(query, hits, limit):
 def compose(query, hits, limit):
     request = intent(query)
     if request and hits[0].chunk.source == "Upload":
-        return focused_answer(query, hits, request[0])
+        return focused_answer(query, hits, *request)
     return prose_answer(query, hits, limit)

@@ -6,7 +6,8 @@ from time import perf_counter
 from uuid import uuid4
 
 from app.core.answers import compose
-from app.core.guardrails import AMBIGUOUS, BLOCKED, validated_sources
+from app.core.guardrails import AMBIGUOUS, BLOCKED, supports_question, validated_sources
+from app.core.profiles import profile_answer
 from app.services.llm_service import general_answer, generate
 from app.services.providers import ProviderError
 from starlette.concurrency import run_in_threadpool
@@ -90,6 +91,10 @@ class Pipeline:
         return result
 
     async def respond(self, result, hits, use_gemini, k):
+        if hits[0].profile:
+            answer, refs = profile_answer(result["query"], hits)
+            result.update(answer=answer, sources=refs, mode="composed")
+            return
         ollama = bool(
             self.settings.ollama_url and self.settings.ollama_summaries and not use_gemini
         )
@@ -103,7 +108,7 @@ class Pipeline:
                 if not output.answer:
                     return
                 sources = validated_sources(output, hits)
-                if sources:
+                if sources and supports_question(result["query"], sources):
                     # Only a verbatim selection can be marked as extractive.
                     exact = any(output.answer == s["quote"] for s in sources)
                     result.update(
@@ -122,7 +127,7 @@ class Pipeline:
             finally:
                 result["latency"]["llm_ms"] = elapsed(start)
         answer, sources = compose(result["query"], hits, k)
-        if answer:
+        if answer and supports_question(result["query"], sources):
             exact = any(answer == ref["quote"] for ref in sources)
             result.update(
                 answer=answer,

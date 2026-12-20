@@ -121,7 +121,7 @@ export function createPond(canvas, layer) {
     backdrop = image;
     draw();
   };
-  function draw() {
+  function draw(dt = 0) {
     c.clearRect(0, 0, w, h);
     for (const f of fish) {
       // Swim deeper beneath the text so the question stays legible.
@@ -140,6 +140,7 @@ export function createPond(canvas, layer) {
     c.globalCompositeOperation = "destination-over";
     if (backdrop) c.drawImage(backdrop, 0, 0, w, h);
     c.globalCompositeOperation = "source-over";
+    if (backdrop && !paused) lotus.draw(c, backdrop, dt, time);
     const rendered =
       water.active && backdrop && renderer?.render(canvas, water);
     if (layer.hidden === !!rendered) layer.hidden = !rendered;
@@ -201,7 +202,7 @@ export function createPond(canvas, layer) {
     last = now;
     swim(fish, w, h, time, dt);
     water.advance(Math.min(interval / 1000, 0.1));
-    draw();
+    draw(dt);
   }
   function play() {
     cancelAnimationFrame(frame);
@@ -220,6 +221,13 @@ export function createPond(canvas, layer) {
   observer.observe(canvas);
   document.addEventListener("visibilitychange", play);
   return {
+    point(x, y, tap = false) {
+      if (!paused)
+        lotus.point(...local(x, y, canvas.getBoundingClientRect()), tap);
+    },
+    leave() {
+      lotus.leave();
+    },
     impact(x, y, power = 1) {
       if (paused) return;
       [x, y] = local(x, y, canvas.getBoundingClientRect());
@@ -240,6 +248,7 @@ export function createPond(canvas, layer) {
     pause(value) {
       paused = value;
       if (value) {
+        lotus.leave(true);
         water.clear();
         draw();
       }

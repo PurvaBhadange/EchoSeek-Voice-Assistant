@@ -61,6 +61,8 @@ def intent(query):
     else:
         return None
     anchors = words - FILLER
+    if kind == "projects":
+        anchors -= {"entire", "whole", "all", "across", "any", "overall", "throughout", "various"}
     if "machine-learning" in anchors:
         anchors = (anchors - {"machine-learning"}) | {"machine", "learning"}
     if kind == "projects" and (
@@ -173,6 +175,14 @@ def focused_hits(index, request, engine, vector, k, threshold):
                     )
                     if goal:
                         end += goal.end()
+                if kind == "projects" and "ml" in concepts(" ".join(anchors)):
+                    engine_detail = re.match(
+                        r"\s*◦?\s*(?:ML|machine learning)(?: engine| model)?\s*:\s*[^◦•\n]{1,250}(?=\n|[◦•]|$)",
+                        text[end : end + 300],
+                        re.IGNORECASE,
+                    )
+                    if engine_detail:
+                        end += engine_detail.end()
                 candidates.setdefault(quote, (chunk, chunk.start + start, text[start:end]))
             if len(candidates) >= 16:
                 break

@@ -17,6 +17,13 @@ const Pond = forwardRef(function Pond({ active }, ref) {
   // the browser scroll, but keep the wake following the same fingertip.
   function drag(event) {
     const point = event.touches[0];
+    if (point)
+      scene.current?.point(
+        point.clientX,
+        point.clientY,
+        event.type === "touchstart",
+      );
+    else scene.current?.leave();
     const prev = touch.current;
     if (point && prev?.identifier === point.identifier)
       scene.current?.trail(
@@ -30,12 +37,14 @@ const Pond = forwardRef(function Pond({ active }, ref) {
   function move(event) {
     if (event.pointerType === "touch") return;
     const { pointerId, clientX: x, clientY: y } = event;
+    scene.current?.point(x, y, event.type === "pointerdown");
     const prev = lastPoint.current;
     if (prev?.pointerId === pointerId)
       scene.current?.trail(prev.x, prev.y, x, y);
     lastPoint.current = { pointerId, x, y };
   }
   function leave() {
+    scene.current?.leave();
     lastPoint.current = null;
   }
   const [paused, setPaused] = useState(

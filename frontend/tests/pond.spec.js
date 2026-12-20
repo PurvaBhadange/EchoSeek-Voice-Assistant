@@ -248,3 +248,49 @@ test("both bottom koi feed in separate bursts and leave the plants", async () =>
     expect(departed).toBe(true);
   }
 });
+
+test("hover lifts a bloom and a lily pad without disturbing the water", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1672, height: 941 });
+  await page.goto("/");
+  const pond = page.locator(".pond");
+  await expect(pond).toBeVisible();
+  await page.evaluate(async () => {
+    const image = new Image();
+    image.src = "/pond.webp";
+    await image.decode();
+  });
+  const sample = (x, y) =>
+    pond.evaluate(
+      (canvas, [x, y]) => {
+        const pixels = canvas
+          .getContext("2d")
+          .getImageData(
+            Math.round((x * canvas.width) / canvas.clientWidth) - 8,
+            Math.round((y * canvas.height) / canvas.clientHeight) - 8,
+            16,
+            16,
+          ).data;
+        return pixels.reduce((sum, value) => sum + value, 0);
+      },
+      [x, y],
+    );
+  for (const [x, y] of [
+    [213, 146],
+    [65, 230],
+  ]) {
+    const before = await sample(x, y);
+    await page.mouse.move(x, y);
+    await expect
+      .poll(async () => Math.abs((await sample(x, y)) - before))
+      .toBeGreaterThan(1000);
+    await expect(pond).not.toHaveAttribute("data-rippling");
+  }
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(pond).toHaveAttribute("aria-disabled", "true");
+  const still = await sample(213, 146);
+  await page.mouse.move(213, 146);
+  await page.waitForTimeout(250);
+  expect(await sample(213, 146)).toEqual(still);
+});

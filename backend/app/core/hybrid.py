@@ -14,6 +14,7 @@ class Hit(BaseModel):
     score: float
     keyword_rank: int | None = None
     fusion: float = 0
+    profile: bool = False
 
 
 # Preserve combining marks in Indic text and punctuation in terms like C++ and C#.
