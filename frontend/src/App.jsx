@@ -12,10 +12,9 @@ import {
   ShieldCheck,
   ArrowUp,
   X,
-  RefreshCw,
   AudioLines,
 } from "lucide-react";
-import { api } from "./apiConfig";
+import { api, connectSearch } from "./apiConfig";
 import { BrowserSpeech, canRecord, useVoice } from "./voice";
 import DatasetIngestion from "./DatasetIngestion";
 import QueryHistory from "./QueryHistory";
@@ -70,24 +69,23 @@ export default function App() {
   const [opts, setOpts] = useState(null);
   const tab = useDive(Boolean(health && opts && !locked));
   const dialog = useRef();
-  function connect() {
-    setHealth(null);
-    setError("");
-    api("health")
-      .then((h) => {
-        setHealth(h);
-        setLocked(h.requires_key && !sessionStorage.getItem("echoseek.access"));
-        setOpts({
-          top_k: h.top_k,
-          score_threshold: h.score_threshold,
-          use_gemini: false,
-          answer_mode: "documents",
-        });
-      })
-      .catch((e) => setError(e.message));
-  }
+  const [connection, setConnection] = useState(0);
+  const [status, setStatus] = useState("");
+  const connect = () => setConnection((n) => n + 1);
   useEffect(() => {
-    connect();
+    setStatus("Connecting to your library…");
+    return connectSearch((h) => {
+      setHealth(h);
+      setLocked(h.requires_key && !sessionStorage.getItem("echoseek.access"));
+      setOpts({
+        top_k: h.top_k,
+        score_threshold: h.score_threshold,
+        use_gemini: false,
+        answer_mode: "documents",
+      });
+    }, setStatus);
+  }, [connection]);
+  useEffect(() => {
     const lock = () => {
       sessionStorage.removeItem("echoseek.access");
       setLocked(true);
@@ -155,17 +153,7 @@ export default function App() {
         {health && opts && !locked && <DepthGauge current={tab} />}
       </header>
       <main className="wrap">
-        {error && (
-          <p role="alert">
-            {error}{" "}
-            {!health && (
-              <button onClick={connect}>
-                <RefreshCw />
-                Retry
-              </button>
-            )}
-          </p>
-        )}
+        {error && <p role="alert">{error}</p>}
         {!health && !error && <p role="status">Loading the search index…</p>}
         {health && locked && (
           <form onSubmit={unlock} className="card stack">
@@ -188,6 +176,8 @@ export default function App() {
           <>
             <Console
               health={health}
+              status={status}
+              reconnect={connect}
               opts={opts}
               active={tab === "Ask"}
               onAnswer={() => setHistoryVersion((v) => v + 1)}
@@ -201,7 +191,11 @@ export default function App() {
               tabIndex={-1}
               aria-labelledby="explore-title"
             >
-              <VectorExplorer options={opts} revision={revision} />
+              <VectorExplorer
+                key={Boolean(health.sampleOnly)}
+                options={opts}
+                revision={revision}
+              />
               <DiveLink to="History">View past questions</DiveLink>
             </section>
             <section
@@ -210,7 +204,10 @@ export default function App() {
               tabIndex={-1}
               aria-labelledby="history-title"
             >
-              <QueryHistory version={historyVersion} />
+              <QueryHistory
+                key={Boolean(health.sampleOnly)}
+                version={historyVersion}
+              />
               <DiveLink to="Library">Manage documents</DiveLink>
             </section>
             <section
@@ -221,14 +218,13 @@ export default function App() {
             >
               {health.sampleOnly ? (
                 <div className="card stack">
-                  <h2 id="library-title">Library update in progress</h2>
-                  <p>
-                    Uploads are paused until the private document service is
-                    ready.
-                  </p>
-                  <button className="secondary" onClick={connect}>
-                    Reconnect
-                  </button>
+                  <h2 id="library-title">Document library</h2>
+                  <p>{status || "Uploads are paused until you reconnect."}</p>
+                  {!status && (
+                    <button className="secondary" onClick={connect}>
+                      Reconnect
+                    </button>
+                  )}
                 </div>
               ) : (
                 <DatasetIngestion
@@ -390,17 +386,27 @@ function DiveLink({ to, children }) {
   );
 }
 
-function Console({ health, opts, file, clearFile, active, onAnswer }) {
+function Console({
+  health,
+  status,
+  reconnect,
+  opts,
+  file,
+  clearFile,
+  active,
+  onAnswer,
+}) {
   const whisper = Boolean(canRecord && health.whisper_model);
-  const [provider, setProvider] = useState(
-    whisper
+  const [chosenProvider, setProvider] = useState(null);
+  const provider =
+    chosenProvider ??
+    (whisper
       ? "whisper"
       : BrowserSpeech
         ? "browser"
         : health.sarvam_model && canRecord
           ? "sarvam"
-          : "",
-  );
+          : "");
   const [language, setLanguage] = useState("en-IN");
   const [query, setQuery] = useState("");
   const [dictation, setDictation] = useState(null);
@@ -537,7 +543,8 @@ function Console({ health, opts, file, clearFile, active, onAnswer }) {
         )}
         {health.sampleOnly && (
           <p className="intro">
-            Sample library only · Document service updating
+            Sample library only ·{" "}
+            {status || <button onClick={reconnect}>Reconnect</button>}
           </p>
         )}
         <div className="voice-zone">

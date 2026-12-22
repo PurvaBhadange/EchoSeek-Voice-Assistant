@@ -555,6 +555,8 @@ test("the pond theme survives a slow reload and extends to Settings", async ({
   await page.reload({ waitUntil: "domcontentloaded" });
   try {
     await expect(page.getByRole("status")).toContainText("Loading");
+    await expect(page.getByText(/Sample library only/)).toBeVisible();
+    await expect(page.locator("#Ask .question")).toBeVisible();
     await expect(root).toHaveCSS("color-scheme", "dark");
     await expect(root).toHaveCSS("background-color", background);
     await expect(page.locator("header")).toHaveCSS(
@@ -615,4 +617,40 @@ test("the legacy API never receives private history or documents during deployme
   ).toBeVisible();
   await expect(page.getByLabel("Choose file")).toHaveCount(0);
   expect([...new Set(calls)]).toEqual(["/api/health"]);
+});
+
+test("a rate-limited startup allows local samples and restores private uploads without reloading", async ({
+  page,
+}) => {
+  let attempts = 0;
+  const privateRequests = [];
+  await page.route("**/api/health", (route) => {
+    if (++attempts === 1)
+      return route.fulfill({
+        status: 429,
+        headers: { "Retry-After": "6" },
+        body: "Too many requests",
+      });
+    return route.continue();
+  });
+  page.on("request", (request) => {
+    if (request.url().includes("/api/v1/")) privateRequests.push(request.url());
+  });
+  await page.goto("/");
+  await expect(page.getByText(/Sample library only/)).toBeVisible();
+  await expect(page.getByLabel("Choose file")).toHaveCount(0);
+  await page.locator(".examples summary").click();
+  await page.getByRole("button", { name: "What is RAG?" }).click();
+  await expect(page.locator("#Ask .answer")).toContainText(
+    "Retrieval-augmented generation",
+  );
+  expect(privateRequests).toEqual([]);
+  const question = page.getByLabel("Question", { exact: true });
+  await question.fill("My draft");
+  await expect(page.getByLabel("Choose file")).toHaveCount(1, {
+    timeout: 12000,
+  });
+  await expect(question).toHaveValue("My draft");
+  expect(attempts).toBe(2);
+  await expect(page.getByText(/Sample library only/)).toHaveCount(0);
 });
