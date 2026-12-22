@@ -65,7 +65,7 @@
   padding-top: clamp(48px, 8vh, 98px);
 }
 .studio h1 {
-  font-size: clamp(4.5rem, 7.2vw, 7.3rem);
+  font-size: clamp(3.75rem, 6vw, 6rem);
   line-height: 1.05;
   color: #fffdf4;
   text-shadow:
@@ -84,14 +84,7 @@
   color: #ebf6f6;
   font-size: clamp(0.94rem, 1.15vw, 1.1rem);
 }
-.guidance {
-  margin-top: 8px;
-  line-height: 1.35;
-  text-wrap: balance;
-}
-.guidance + .voice-zone {
-  margin-top: clamp(20px, 12svh - 72px, 65px);
-}
+
 .voice-zone {
   display: grid;
   place-items: center;
@@ -265,29 +258,38 @@
   background: #fff;
 }
 .examples {
+  width: 100%;
+  border: 0;
+  padding: 0;
   margin: clamp(28px, 5vh, 64px) auto 0;
 }
-.examples h2 {
-  font:
-    650 0.7rem/1.4 "Manrope Variable",
-    sans-serif;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: #ecf4ee;
+.examples summary {
   display: flex;
-  justify-content: center;
   align-items: center;
-  gap: 15px;
+  justify-content: center;
+  gap: 8px;
+  margin: auto;
+  width: fit-content;
+  min-height: 44px;
+  font-size: 0.88rem;
+  font-weight: 550;
+  color: #e1eeeb;
 }
-.examples h2:before,
-.examples h2:after {
-  content: "";
-  height: 1px;
-  width: 46px;
-  background: linear-gradient(90deg, transparent, #efffffa1);
+.examples summary::-webkit-details-marker {
+  display: none;
 }
-.examples h2:after {
+.examples summary:hover,
+.examples summary svg {
+  color: var(--sun);
+}
+.examples summary svg {
+  width: 16px;
+}
+.examples[open] summary svg {
   transform: rotate(180deg);
+}
+.examples:not([open]) .suggestions {
+  display: none;
 }
 .suggestions {
   display: flex;
@@ -319,6 +321,7 @@
 }
 .fine {
   color: #c5dce0;
+  text-wrap: balance;
   justify-content: center;
   gap: 7px;
   font-size: 0.78rem;
@@ -354,7 +357,7 @@
     padding-top: 5.5vh;
   }
   .studio h1 {
-    font-size: min(7.5vw, 10.4vh);
+    font-size: min(6.5vw, 9vh);
   }
   .intro {
     margin-top: 12px;
@@ -377,10 +380,10 @@
 }
 @media (max-width: 735px) {
   .studio {
-    padding-top: clamp(20px, 25svh - 162px, 80px);
+    padding-top: clamp(36px, 10svh, 90px);
   }
   .studio h1 {
-    font-size: clamp(1.9rem, 9vw, 4.5rem);
+    font-size: clamp(1.85rem, 8.6vw, 4rem);
   }
   .intro {
     font-size: 0.9rem;
@@ -433,14 +436,6 @@
   }
 }
 @media (max-width: 385px) {
-  .examples h2 {
-    gap: 8px;
-    font-size: 0.65rem;
-  }
-  .examples h2:before,
-  .examples h2:after {
-    width: 26px;
-  }
   .preferences svg:first-child {
     display: none;
   }

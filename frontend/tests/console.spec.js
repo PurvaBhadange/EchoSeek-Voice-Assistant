@@ -225,7 +225,8 @@ test("compact voice console works without motion and cites the Hindi source", as
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 320, height: 700 });
   await page.goto("/");
-  await expect(page.getByText("Sample questions")).toBeVisible();
+  await expect(page.locator(".suggestions")).toBeHidden();
+  await page.getByText("Sample questions").click();
   await expect(page.getByLabel("Start recording")).toBeEnabled();
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
@@ -252,9 +253,6 @@ test("upload, ask one file, hear its passage and return to the whole library", a
   await expect(page.locator("#ask-title")).toHaveText(
     "Dive into your documents.",
   );
-  await expect(page.locator(".guidance")).toHaveText(
-    "Upload a document. Ask by voice or text. Get answers with sources.",
-  );
   await page.getByRole("button", { name: "Add document" }).click();
   await page.getByText("Title & source").click();
   await page.getByLabel("Title (optional)").fill("Field notes");
@@ -264,7 +262,6 @@ test("upload, ask one file, hear its passage and return to the whole library", a
   await page.getByRole("button", { name: "Add to library" }).click();
   await page.getByRole("button", { name: "Ask this document" }).click();
   await expect(page.locator(".scope")).toContainText("Field notes");
-  await expect(page.locator(".guidance")).toHaveCount(0);
   await expect(page.locator(".examples")).toHaveCount(0);
   const ask = async (question) => {
     await page.getByLabel("Question", { exact: true }).fill(question);
@@ -611,6 +608,7 @@ test("the legacy API never receives private history or documents during deployme
   });
   await page.goto("/");
   await expect(page.getByText(/Sample library only/)).toBeVisible();
+  await page.locator(".examples summary").click();
   await page.getByRole("button", { name: "What is RAG?" }).click();
   await expect(
     page.getByText(/Retrieval-augmented generation .* gives/).first(),

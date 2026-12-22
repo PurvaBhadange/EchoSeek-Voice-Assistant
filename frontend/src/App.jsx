@@ -535,11 +535,6 @@ function Console({ health, opts, file, clearFile, active, onAnswer }) {
         {opts.answer_mode === "general" && (
           <p className="intro">No documents or citations</p>
         )}
-        {opts.answer_mode === "documents" && !file && !health.sampleOnly && (
-          <p className="intro guidance">
-            Upload a document. Ask by voice or text. Get answers with sources.
-          </p>
-        )}
         {health.sampleOnly && (
           <p className="intro">
             Sample library only · Document service updating
@@ -623,13 +618,7 @@ function Console({ health, opts, file, clearFile, active, onAnswer }) {
               setResult(null);
             }}
             maxLength={1000}
-            placeholder={
-              listening
-                ? "Listening…"
-                : provider
-                  ? "Or type your question…"
-                  : "Type your question…"
-            }
+            placeholder={listening ? "Listening…" : "Type your question…"}
           />
           {busy ? (
             <button
@@ -710,8 +699,11 @@ function Console({ health, opts, file, clearFile, active, onAnswer }) {
         !file &&
         opts.answer_mode === "documents" &&
         examples.length > 0 && (
-          <section className="examples">
-            <h2>{health.demo ? "Sample questions" : "Try asking"}</h2>
+          <details className="examples">
+            <summary>
+              {health.demo ? "Sample questions" : "Try asking"}
+              <ChevronDown aria-hidden="true" />
+            </summary>
             <div className="suggestions">
               {examples.map((q, i) => (
                 <button
@@ -727,15 +719,15 @@ function Console({ health, opts, file, clearFile, active, onAnswer }) {
                 </button>
               ))}
             </div>
-          </section>
+          </details>
         )}
       <p className="fine">
         <ShieldCheck aria-hidden="true" />
         <span>
           {provider === "whisper"
-            ? "EchoSeek transcribes up to 30 seconds. Audio isn’t stored."
+            ? "EchoSeek transcribes up to 30s without saving audio."
             : provider === "browser"
-              ? "Browser dictation may send audio to your browser’s speech service."
+              ? "Your browser may send audio to its speech service."
               : provider === "sarvam"
                 ? "Stopping sends the recording to Sarvam for transcription."
                 : ""}{" "}

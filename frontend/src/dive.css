@@ -387,13 +387,13 @@ time,
     padding: 14px;
   }
   .studio {
-    padding-top: clamp(18px, 9svh - 32px, 88px);
+    padding-top: clamp(24px, 10svh - 24px, 96px);
   }
   .studio h1 {
-    font-size: min(7.2vw, 10vh, 7.3rem);
+    font-size: min(6vw, 8.5vh, 6rem);
   }
   .voice-zone {
-    margin-top: clamp(24px, 12svh - 43px, 92px);
+    margin-top: clamp(32px, 11svh - 24px, 92px);
     width: clamp(82px, 10.5vh, 120px);
   }
   .caption {
