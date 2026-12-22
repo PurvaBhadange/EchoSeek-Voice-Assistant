@@ -397,7 +397,7 @@ time,
     width: clamp(82px, 10.5vh, 120px);
   }
   .caption {
-    margin-top: clamp(16px, 7svh - 25px, 48px);
+    margin-top: clamp(12px, 10svh - 53px, 48px);
   }
   .studio .question {
     margin-top: clamp(14px, 5svh - 16px, 36px);
@@ -410,7 +410,7 @@ time,
     margin-block: clamp(4px, 4svh - 18px, 25px) 8px;
   }
 }
-@media (min-width: 901px) and (max-height: 680px) {
+@media (min-width: 901px) and (max-height: 700px) {
   .top {
     min-height: 68px;
   }

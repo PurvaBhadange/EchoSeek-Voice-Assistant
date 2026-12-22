@@ -249,6 +249,12 @@ test("upload, ask one file, hear its passage and return to the whole library", a
     };
   });
   await page.goto("/");
+  await expect(page.locator("#ask-title")).toHaveText(
+    "Dive into your documents.",
+  );
+  await expect(page.locator(".guidance")).toHaveText(
+    "Upload a document. Ask by voice or text. Get answers with sources.",
+  );
   await page.getByRole("button", { name: "Add document" }).click();
   await page.getByText("Title & source").click();
   await page.getByLabel("Title (optional)").fill("Field notes");
@@ -258,6 +264,7 @@ test("upload, ask one file, hear its passage and return to the whole library", a
   await page.getByRole("button", { name: "Add to library" }).click();
   await page.getByRole("button", { name: "Ask this document" }).click();
   await expect(page.locator(".scope")).toContainText("Field notes");
+  await expect(page.locator(".guidance")).toHaveCount(0);
   await expect(page.locator(".examples")).toHaveCount(0);
   const ask = async (question) => {
     await page.getByLabel("Question", { exact: true }).fill(question);

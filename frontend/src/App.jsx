@@ -528,12 +528,17 @@ function Console({ health, opts, file, clearFile, active, onAnswer }) {
             </>
           ) : (
             <>
-              Ask your <em>{file ? "file." : "documents."}</em>
+              Dive into your <em>{file ? "file." : "documents."}</em>
             </>
           )}
         </h1>
         {opts.answer_mode === "general" && (
           <p className="intro">No documents or citations</p>
+        )}
+        {opts.answer_mode === "documents" && !file && !health.sampleOnly && (
+          <p className="intro guidance">
+            Upload a document. Ask by voice or text. Get answers with sources.
+          </p>
         )}
         {health.sampleOnly && (
           <p className="intro">
@@ -572,7 +577,7 @@ function Console({ health, opts, file, clearFile, active, onAnswer }) {
                     ? "Review the transcript, then send your question."
                     : provider === "sarvam"
                       ? "Stop to send audio to Sarvam AI · 30s max"
-                      : "Tap the mic to speak"}
+                      : "Tap to speak"}
         </div>
         {recording && (
           <button className="secondary" onClick={voice.cancel}>

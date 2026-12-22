@@ -84,6 +84,14 @@
   color: #ebf6f6;
   font-size: clamp(0.94rem, 1.15vw, 1.1rem);
 }
+.guidance {
+  margin-top: 8px;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+.guidance + .voice-zone {
+  margin-top: clamp(20px, 12svh - 72px, 65px);
+}
 .voice-zone {
   display: grid;
   place-items: center;
@@ -369,10 +377,10 @@
 }
 @media (max-width: 735px) {
   .studio {
-    padding-top: clamp(24px, 20svh - 106px, 80px);
+    padding-top: clamp(20px, 25svh - 162px, 80px);
   }
   .studio h1 {
-    font-size: clamp(2.55rem, 12vw, 4.5rem);
+    font-size: clamp(1.9rem, 9vw, 4.5rem);
   }
   .intro {
     font-size: 0.9rem;
