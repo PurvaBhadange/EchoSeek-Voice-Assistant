@@ -1,13 +1,21 @@
 import React, { useEffect, useState } from "react";
 import {
   UploadCloud,
+  RefreshCw,
   Trash2,
   FileText,
   ArrowUpRight,
   Plus,
 } from "lucide-react";
 import { api } from "./apiConfig";
-export default function DatasetIngestion({ onAsk, onChange, webHosts }) {
+export default function DatasetIngestion({
+  onAsk,
+  onChange,
+  webHosts,
+  paused,
+  status,
+  reconnect,
+}) {
   const [data, setData] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -23,6 +31,7 @@ export default function DatasetIngestion({ onAsk, onChange, webHosts }) {
     }
   }
   useEffect(() => {
+    if (paused) return;
     // Defer below-the-fold requests until the surface mounts, and cancel
     // any discarded render before it spends the workspace request budget.
     const controller = new AbortController();
@@ -31,7 +40,7 @@ export default function DatasetIngestion({ onAsk, onChange, webHosts }) {
       cancelAnimationFrame(frame);
       controller.abort();
     };
-  }, []);
+  }, [paused]);
   function choose(f) {
     if (!f) return;
     if (f.size > 4 * 1024 ** 2) {
@@ -45,6 +54,7 @@ export default function DatasetIngestion({ onAsk, onChange, webHosts }) {
   }
   async function upload(e) {
     e.preventDefault();
+    if (paused) return;
     const form = e.currentTarget;
     const body = new FormData(form);
     if (file) body.set("file", file);
@@ -96,25 +106,36 @@ export default function DatasetIngestion({ onAsk, onChange, webHosts }) {
       </h2>
       <div className="collection card">
         <form onSubmit={upload} className="stack">
-          <label
-            className="drop"
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={(e) => {
-              e.preventDefault();
-              choose(e.dataTransfer.files[0]);
-            }}
-          >
-            <UploadCloud /> <span>{file?.name || "Drop a file or browse"}</span>
-            <input
-              aria-label="Choose file"
-              type="file"
-              accept=".pdf,.docx,.txt,.md,.xlsx,.csv,.tsv,.json,.srt,.vtt,.wav,.jpg,.jpeg,.png"
-              onChange={(e) => {
-                choose(e.target.files[0]);
-                e.target.value = "";
+          {paused ? (
+            <div
+              className="drop paused"
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => e.preventDefault()}
+            >
+              <UploadCloud /> Uploads paused
+            </div>
+          ) : (
+            <label
+              className="drop"
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => {
+                e.preventDefault();
+                choose(e.dataTransfer.files[0]);
               }}
-            />
-          </label>
+            >
+              <UploadCloud />{" "}
+              <span>{file?.name || "Drop a file or browse"}</span>
+              <input
+                aria-label="Choose file"
+                type="file"
+                accept=".pdf,.docx,.txt,.md,.xlsx,.csv,.tsv,.json,.srt,.vtt,.wav,.jpg,.jpeg,.png"
+                onChange={(e) => {
+                  choose(e.target.files[0]);
+                  e.target.value = "";
+                }}
+              />
+            </label>
+          )}
           <details>
             <summary>Supported files · 4 MB</summary>
             <small>
@@ -185,7 +206,7 @@ export default function DatasetIngestion({ onAsk, onChange, webHosts }) {
             </div>
           </details>
           <button
-            disabled={busy || (!file && !fetchPage && !text.trim())}
+            disabled={paused || busy || (!file && !fetchPage && !text.trim())}
             className="primary"
           >
             <Plus />
@@ -194,6 +215,20 @@ export default function DatasetIngestion({ onAsk, onChange, webHosts }) {
         </form>
         <div className="stack documents" aria-live="polite">
           <h3>Documents {data && <span>({data.documents.length})</span>}</h3>
+          {paused && (
+            <div className="empty">
+              <span className="medallion">
+                <FileText />
+              </span>
+              {status ? (
+                <p>{status}</p>
+              ) : (
+                <button type="button" className="secondary" onClick={reconnect}>
+                  <RefreshCw /> Reconnect
+                </button>
+              )}
+            </div>
+          )}
           {error && <p role="alert">{error}</p>}
           {data?.documents.length === 0 && (
             <div className="empty">
@@ -231,10 +266,12 @@ export default function DatasetIngestion({ onAsk, onChange, webHosts }) {
               </button>
             </div>
           ))}
-          <small>
-            Stored on the server until deleted. This browser shares access.
-            Clearing site data removes access.
-          </small>
+          {!paused && (
+            <small>
+              Stored on the server until deleted. This browser shares access.
+              Clearing site data removes access.
+            </small>
+          )}
         </div>
       </div>
     </div>

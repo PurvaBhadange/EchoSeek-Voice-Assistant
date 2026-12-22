@@ -318,7 +318,14 @@ time,
 .documents > small {
   margin-top: auto;
 }
-.collection .drop:hover {
+.collection .drop.paused {
+  display: flex;
+  gap: 10px;
+  cursor: default;
+  color: var(--muted);
+  font-size: 0.83rem;
+}
+.collection label.drop:hover {
   border-color: var(--sun);
   background: #497a874f;
 }

@@ -616,6 +616,15 @@ test("the legacy API never receives private history or documents during deployme
     page.getByText(/Retrieval-augmented generation .* gives/).first(),
   ).toBeVisible();
   await expect(page.getByLabel("Choose file")).toHaveCount(0);
+  await page.getByRole("button", { name: "Add document" }).click();
+  await expect(page.locator("#library-title")).toHaveText("Your library.");
+  const panels = page.locator("#Library .collection");
+  await expect(panels.getByText("Uploads paused")).toBeVisible();
+  await expect(panels.getByRole("button", { name: "Reconnect" })).toBeVisible();
+  await panels.getByLabel("Or paste text").fill("Local draft");
+  await expect(
+    panels.getByRole("button", { name: "Add to library" }),
+  ).toBeDisabled();
   expect([...new Set(calls)]).toEqual(["/api/health"]);
 });
 
